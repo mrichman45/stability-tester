@@ -8,10 +8,12 @@
   ala-add  FILE IMPORT                 print alacritty.toml importing IMPORT (exit 3 = can't do it safely)
   ala-del  FILE IMPORT                 print alacritty.toml without our import
   ala-has  FILE IMPORT                 exit 0 if alacritty.toml imports IMPORT
-  ff-patch FILE ASCII                  print Nyarch's fastfetch config using the text logo ASCII
+  ff-merge FILE ASCII                  print FILE (your fastfetch config, or nothing) with only its logo
+                                       swapped for Nyarch's text logo ASCII; everything else is kept
 """
 from __future__ import annotations
 
+import json
 import re
 import sys
 import tomllib
@@ -141,13 +143,47 @@ def ala_del(text: str, imp: str) -> str:
 
 # ----------------------------------------------------------------------------- fastfetch
 
-def ff_patch(text: str, ascii_path: str) -> str:
-    src = '"source": "~/.config/fastfetch/logo.png"'
-    typ = '"type": "kitty"'
-    if text.count(src) != 1 or text.count(typ) != 1:
-        raise SystemExit("Nyarch's fastfetch config isn't in the expected shape")
+def _strip_jsonc(text: str) -> str:
+    """JSONC -> JSON: drop // and /* */ comments outside strings, and trailing commas."""
+    out, i, n, in_str = [], 0, len(text), False
+    while i < n:
+        c = text[i]
+        if in_str:
+            out.append(c)
+            if c == "\\" and i + 1 < n:
+                out.append(text[i + 1]); i += 2; continue
+            if c == '"':
+                in_str = False
+            i += 1
+        elif c == '"':
+            in_str = True; out.append(c); i += 1
+        elif text.startswith("//", i):
+            j = text.find("\n", i); i = n if j < 0 else j
+        elif text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            if j < 0:
+                raise SystemExit("fastfetch config has an unclosed /* comment")
+            i = j + 2
+        else:
+            out.append(c); i += 1
+    return re.sub(r",(\s*[}\]])", r"\1", "".join(out))
+
+
+def ff_merge(text: str, ascii_path: str) -> str:
+    """Keep the person's own fastfetch setup (or fastfetch's defaults) and swap only the logo."""
+    data: dict = {}
+    if text.strip():
+        try:
+            data = json.loads(_strip_jsonc(text))
+        except json.JSONDecodeError as e:
+            raise SystemExit(f"Your fastfetch config doesn't parse ({e}); not touching it") from None
+        if not isinstance(data, dict):
+            raise SystemExit("Your fastfetch config isn't a JSON object; not touching it")
+    data.setdefault("$schema", "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json")
     # Alacritty can't show pictures; Nyarch's text logos carry their own colour codes.
-    return text.replace(src, f'"source": "{ascii_path}"').replace(typ, '"type": "file-raw"')
+    data["logo"] = {"type": "file-raw", "source": ascii_path, "padding": {"top": 1, "right": 2}}
+    return "// Your fastfetch settings with Nyarch's logo (nyarch-extras.sh fastfetch on).\n" \
+        + json.dumps(data, indent=4, ensure_ascii=False) + "\n"
 
 
 # ----------------------------------------------------------------------------- main
@@ -181,8 +217,8 @@ def main(a: list[str]) -> int:
         sys.stdout.write(ala_del(text, a[3]))
     elif cmd == "ala-has" and len(a) == 4:
         return 0 if text and ala_has(text, a[3]) else 1
-    elif cmd == "ff-patch" and len(a) == 4:
-        sys.stdout.write(ff_patch(text, a[3]))
+    elif cmd == "ff-merge" and len(a) == 4:
+        sys.stdout.write(ff_merge(text, a[3]))
     else:
         print(__doc__, file=sys.stderr)
         return 2

@@ -3,7 +3,7 @@
 # and "off" puts back exactly what was there before. Run as yourself, not with sudo.
 #
 #   nyarch-extras.sh status
-#   nyarch-extras.sh fastfetch on|off   Nyarch's fastfetch (text logo, works in Alacritty) as the terminal greeting
+#   nyarch-extras.sh fastfetch on|off   Nyarch's logo in your fastfetch (text logo, works in Alacritty); your info stays
 #   nyarch-extras.sh terminal on|off    see-through Alacritty with colours that follow the wallpaper (via pywal)
 #   nyarch-extras.sh icons on|off       Tela circle icons recoloured to your accent colour on every change
 set -euo pipefail
@@ -16,7 +16,6 @@ STATE="$DATA/nyarch-kde/extras"
 MYOU="$CFG/kde-material-you-colors/config.conf"
 
 NYARCH=https://raw.githubusercontent.com/NyarchLinux/NyarchLinux/5088f5cbd80131176cdb2a669e8cfb7ce580312a/Gnome/etc/skel/.config/fastfetch
-FF_CONFIG_SHA=dda6be7e29504e31c79032b04fac63405b36ca9526508c3d2cd277cadaf3a6ca
 FF_ASCII_SHA=cb40cd1eb8c9e34846613be75fd0f82783b073303d3ff411f20b81ce896ba170
 TELA_URL=https://github.com/vinceliuice/Tela-circle-icon-theme.git
 TELA_COMMIT=ee3cf47bcb05c3d99a0860b54254d2ff3d1d2c69
@@ -63,14 +62,14 @@ fetch() {  # url dest sha256
 fastfetch_on() {
   command -v fastfetch >/dev/null || die "fastfetch isn't installed: sudo pacman -S fastfetch"
   local tmp=$WORK
-  fetch "$NYARCH/config.jsonc" "$tmp/config.jsonc" "$FF_CONFIG_SHA"
   fetch "$NYARCH/ascii60" "$tmp/ascii60" "$FF_ASCII_SHA"
-  "${PY[@]}" ff-patch "$tmp/config.jsonc" "~/.config/fastfetch/nyarch-ascii" > "$tmp/config.new"
   if [ -d "$CFG/fastfetch" ] && [ ! -e "$STATE/fastfetch.backup" ]; then
     cp -a "$CFG/fastfetch" "$STATE/fastfetch.backup"
   elif [ ! -d "$CFG/fastfetch" ] && [ ! -e "$STATE/fastfetch.backup" ]; then
     touch "$STATE/fastfetch.none"; mkdir -p "$STATE/fastfetch.backup"
   fi
+  # Your own settings (from the copy taken the first time), with only the logo swapped.
+  "${PY[@]}" ff-merge "$STATE/fastfetch.backup/config.jsonc" "~/.config/fastfetch/nyarch-ascii" > "$tmp/config.new"
   mkdir -p "$CFG/fastfetch"
   install -m644 "$tmp/ascii60" "$CFG/fastfetch/nyarch-ascii"
   install -m644 "$tmp/config.new" "$CFG/fastfetch/config.jsonc"

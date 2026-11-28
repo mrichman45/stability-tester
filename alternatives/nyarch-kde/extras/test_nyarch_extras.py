@@ -78,17 +78,33 @@ class Alacritty(unittest.TestCase):
 
 
 class Fastfetch(unittest.TestCase):
-    CFG = '{\n "logo": {\n  "source": "~/.config/fastfetch/logo.png",\n  "type": "kitty",\n  "height": 14\n }\n}\n'
+    MINE = """// my setup
+{
+    "$schema": "https://example/schema.json",
+    /* logo */
+    "logo": { "type": "builtin", "source": "cachyos", },
+    "display": { "separator": " // " },
+    "modules": ["title", "cpu", "gpu", "memory", "disk",],
+}
+"""
 
-    def test_switches_to_text_logo(self):
-        out = x.ff_patch(self.CFG, "~/.config/fastfetch/nyarch-ascii")
-        self.assertIn('"type": "file-raw"', out)
-        self.assertIn("nyarch-ascii", out)
-        self.assertNotIn("logo.png", out)
+    def test_keeps_everything_but_the_logo(self):
+        import json
+        out = json.loads(x._strip_jsonc(x.ff_merge(self.MINE, "~/a")))
+        self.assertEqual(out["modules"], ["title", "cpu", "gpu", "memory", "disk"])
+        self.assertEqual(out["display"]["separator"], " // ")     # "//" inside a string survives
+        self.assertEqual(out["logo"]["type"], "file-raw")
+        self.assertEqual(out["logo"]["source"], "~/a")
 
-    def test_unexpected_shape_is_refused(self):
+    def test_no_config_means_fastfetch_defaults(self):
+        import json
+        out = json.loads(x._strip_jsonc(x.ff_merge("", "~/a")))
+        self.assertNotIn("modules", out)                           # fastfetch's full default list
+        self.assertEqual(out["logo"]["type"], "file-raw")
+
+    def test_broken_config_is_not_touched(self):
         with self.assertRaises(SystemExit):
-            x.ff_patch(self.CFG.replace('"kitty"', '"sixel"'), "a")
+            x.ff_merge('{ "modules": [ ', "~/a")
 
 
 if __name__ == "__main__":

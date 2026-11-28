@@ -129,13 +129,14 @@ own, and `off` puts back exactly what was there. Run it as yourself, not with su
 ```bash
 cd alternatives/nyarch-kde/extras
 ./nyarch-extras.sh status
-./nyarch-extras.sh fastfetch on   # Nyarch's fastfetch with its text logo (Alacritty can't show pictures)
+./nyarch-extras.sh fastfetch on   # Nyarch's logo in your fastfetch (as text: Alacritty can't show pictures)
 ./nyarch-extras.sh terminal on    # Alacritty see-through (82%, blurred), colours follow the wallpaper
 ./nyarch-extras.sh icons on       # Tela circle icons recoloured to your accent on every colour change
 ```
 
-- **fastfetch** downloads Nyarch's config and text logo (pinned, checked by SHA-256), keeps a copy
-  of your own `~/.config/fastfetch`, and only adds a fish greeting if nothing runs fastfetch yet.
+- **fastfetch** swaps only the logo for Nyarch's colour text logo (pinned, checked by SHA-256): your
+  own fastfetch settings and information stay, or fastfetch's full default list if you had none. It
+  keeps a copy of your `~/.config/fastfetch` and only adds a fish greeting if nothing runs fastfetch yet.
 - **terminal** turns on pywal in KDE Material You Colors and imports `~/.config/alacritty/nyarch.toml`
   from your `alacritty.toml`; settings you set yourself in `alacritty.toml` still win.
 - **icons** downloads the Tela circle icon theme (pinned commit) and sets KDE Material You Colors'
