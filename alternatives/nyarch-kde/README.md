@@ -157,50 +157,10 @@ Tests: `python3 -m unittest test_nyarch_extras` (in `extras/`).
 Nyarch's own KDE walkthrough of its features, pinned to a reviewed commit: `makepkg -si` in that
 folder. Its "snapshots" button opens Timeshift, which this laptop doesn't use (snapper does).
 
-Nyarch's other KDE apps are left out on purpose: **Nyarch Scripts** runs scripts downloaded live as
+Nyarch Assistant and its desktop pet (Acchan on the desktop) were tried and removed; they're in
+this repository's git history if wanted again. Nyarch's other KDE apps are left out on purpose: **Nyarch Scripts** runs scripts downloaded live as
 root (some wipe pacman's keyring), and **Nyarch Updater** runs `pacman -Syu --noconfirm`, skipping
 your update reviews; CachyOS's updater covers it.
-
-## Nyarch Assistant (`nyarch-assistant/`) and Acchan on the desktop (`desktop-puppet/`)
-
-**Nyarch Assistant** is installed the way Nyarch ships it, as a GTK app (it runs fine on Plasma).
-At about 100,000 lines and updated often, it isn't ported. Some of its dependencies come from the
-AUR, so build it with paru, which fetches those too:
-
-```bash
-cd alternatives/nyarch-kde/nyarch-assistant
-paru -Ui
-```
-
-It can run terminal commands for you, and outside Flatpak there's no sandbox: they run as you, on
-this laptop. Its **auto-run** setting is off by default, so it asks before running anything; keep it
-off. It needs a model to talk to, which you choose in its settings: for example Ollama running
-locally on the RTX 4090 (`sudo pacman -S ollama-cuda python-ollama`), or an online provider with
-your own key.
-
-**Acchan on the desktop** is our KDE port of Nyarch's DesktopPuppet (GTK, GNOME/Hyprland-first):
-the same local API on port 42943, so the Assistant drives it unchanged, with Qt's web engine instead
-of WebKitGTK and KWin instead of layer-shell and kdotool. Clicks pass through everywhere except over
-Acchan, and her eyes follow the cursor. It uses the Live2D viewer and model the Assistant installs.
-
-```bash
-cd alternatives/nyarch-kde/desktop-puppet
-makepkg -si
-nyarch-puppet-kde        # try it on its own (Ctrl+C stops it); --scale 30 makes her smaller
-```
-
-To have the Assistant start it and move her mouth as she talks, install the extension file
-`/usr/share/nyarch-puppet-kde/nyarch_puppet_kde_extension.py` in the Assistant's extension settings,
-then pick **Nyarch Desktop Puppet (KDE)** as the avatar. Its **Zoom Model** setting sets her size
-there (100 fills most of the screen; around 40 is desk-pet sized). Drag her to move her. Its settings include **Keep below windows**
-and **Bring forward while talking**. Above your windows, the transparent pet sits on top of games
-too, so use "Keep below windows" (or close it) while gaming.
-
-Fixed compared with the original: the "bring forward while talking" switch (the Assistant posted to
-a route the pet didn't have), a missing `else` that answered motion requests twice, and the pet now
-only loads web addresses on this machine.
-
-Tests: `python3 -m unittest discover -s tests` (in `desktop-puppet/`).
 
 ## Credits
 
@@ -210,6 +170,4 @@ Nyarch's. The boot art is by RavioliMavioli and the splash adaptation by Cloveia
 [KDE Material You Colors](https://github.com/luisbocanegra/kde-material-you-colors); accent icons use
 [Tela circle](https://github.com/vinceliuice/Tela-circle-icon-theme) by vinceliuice; terminal colours use
 [pywal16](https://github.com/eylles/pywal16); upscaling uses
-[Anime4K](https://github.com/bloc97/Anime4K) by bloc97 (MIT) in [Haruna](https://haruna.kde.org). Acchan on the
-desktop is a port of [DesktopPuppet](https://github.com/NyarchLinux/DesktopPuppet) (GPL-3.0) and uses
-Nyarch's [Live2D viewer](https://github.com/NyarchLinux/live2d-lipsync-viewer).
+[Anime4K](https://github.com/bloc97/Anime4K) by bloc97 (MIT) in [Haruna](https://haruna.kde.org).

@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Acchan on the Desktop
-Comment=Nyarch's desktop pet for KDE Plasma (Nyarch Assistant starts it by itself)
-Exec=nyarch-puppet-kde
-Icon=preferences-desktop-theme
-Categories=Utility;Qt;KDE;
-OnlyShowIn=KDE;
-NoDisplay=false
