@@ -96,11 +96,16 @@ class Fastfetch(unittest.TestCase):
         self.assertEqual(out["logo"]["type"], "file-raw")
         self.assertEqual(out["logo"]["source"], "~/a")
 
-    def test_no_config_means_fastfetch_defaults(self):
+    def test_no_config_uses_fastfetchs_default_list(self):
         import json
-        out = json.loads(x._strip_jsonc(x.ff_merge("", "~/a")))
-        self.assertNotIn("modules", out)                           # fastfetch's full default list
-        self.assertEqual(out["logo"]["type"], "file-raw")
+        out = json.loads(x._strip_jsonc(x.ff_merge("", "~/a", "Title:Separator:OS:CPU:GPU:Memory:Break:Colors\n")))
+        self.assertEqual(out["modules"], ["Title", "Separator", "OS", "CPU", "GPU", "Memory", "Break", "Colors"])
+
+    def test_never_writes_a_config_with_no_information(self):
+        with self.assertRaises(SystemExit):
+            x.ff_merge("", "~/a", "")
+        with self.assertRaises(SystemExit):
+            x.ff_merge('{"logo": {"type": "small"}}', "~/a", "")
 
     def test_broken_config_is_not_touched(self):
         with self.assertRaises(SystemExit):

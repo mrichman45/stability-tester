@@ -8,8 +8,10 @@
   ala-add  FILE IMPORT                 print alacritty.toml importing IMPORT (exit 3 = can't do it safely)
   ala-del  FILE IMPORT                 print alacritty.toml without our import
   ala-has  FILE IMPORT                 exit 0 if alacritty.toml imports IMPORT
-  ff-merge FILE ASCII                  print FILE (your fastfetch config, or nothing) with only its logo
-                                       swapped for Nyarch's text logo ASCII; everything else is kept
+  ff-merge FILE ASCII [STRUCTURE]      print FILE (your fastfetch config, or nothing) with only its logo
+                                       swapped for Nyarch's text logo ASCII; everything else is kept.
+                                       With no modules in FILE, STRUCTURE (fastfetch --print-structure,
+                                       e.g. "Title:Separator:OS:...") becomes the module list.
 """
 from __future__ import annotations
 
@@ -169,7 +171,7 @@ def _strip_jsonc(text: str) -> str:
     return re.sub(r",(\s*[}\]])", r"\1", "".join(out))
 
 
-def ff_merge(text: str, ascii_path: str) -> str:
+def ff_merge(text: str, ascii_path: str, structure: str = "") -> str:
     """Keep the person's own fastfetch setup (or fastfetch's defaults) and swap only the logo."""
     data: dict = {}
     if text.strip():
@@ -179,6 +181,13 @@ def ff_merge(text: str, ascii_path: str) -> str:
             raise SystemExit(f"Your fastfetch config doesn't parse ({e}); not touching it") from None
         if not isinstance(data, dict):
             raise SystemExit("Your fastfetch config isn't a JSON object; not touching it")
+    if "modules" not in data:
+        # A config file without "modules" shows no information at all, so spell out the list
+        # fastfetch shows by default.
+        mods = [m for m in structure.strip().split(":") if re.fullmatch(r"[A-Za-z0-9]+", m)]
+        if not mods:
+            raise SystemExit("No module list to use; not writing a config that would show no information")
+        data["modules"] = mods
     data.setdefault("$schema", "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json")
     # Alacritty can't show pictures; Nyarch's text logos carry their own colour codes.
     data["logo"] = {"type": "file-raw", "source": ascii_path, "padding": {"top": 1, "right": 2}}
@@ -217,8 +226,8 @@ def main(a: list[str]) -> int:
         sys.stdout.write(ala_del(text, a[3]))
     elif cmd == "ala-has" and len(a) == 4:
         return 0 if text and ala_has(text, a[3]) else 1
-    elif cmd == "ff-merge" and len(a) == 4:
-        sys.stdout.write(ff_merge(text, a[3]))
+    elif cmd == "ff-merge" and len(a) in (4, 5):
+        sys.stdout.write(ff_merge(text, a[3], a[4] if len(a) == 5 else ""))
     else:
         print(__doc__, file=sys.stderr)
         return 2

@@ -68,8 +68,17 @@ fastfetch_on() {
   elif [ ! -d "$CFG/fastfetch" ] && [ ! -e "$STATE/fastfetch.backup" ]; then
     touch "$STATE/fastfetch.none"; mkdir -p "$STATE/fastfetch.backup"
   fi
-  # Your own settings (from the copy taken the first time), with only the logo swapped.
-  "${PY[@]}" ff-merge "$STATE/fastfetch.backup/config.jsonc" "~/.config/fastfetch/nyarch-ascii" > "$tmp/config.new"
+  # Start from what fastfetch showed before: your own config (the copy taken the first time),
+  # else a system-wide one, else fastfetch's built-in list. Only the logo is swapped.
+  local base="$STATE/fastfetch.backup/config.jsonc" f
+  if [ ! -s "$base" ]; then
+    base=/dev/null
+    for f in /etc/xdg/fastfetch/config.jsonc /usr/share/fastfetch/config.jsonc; do
+      [ -s "$f" ] && { base=$f; break; }
+    done
+  fi
+  local structure; structure=$(fastfetch --print-structure 2>/dev/null | tail -n1 || true)
+  "${PY[@]}" ff-merge "$base" "~/.config/fastfetch/nyarch-ascii" "$structure" > "$tmp/config.new"
   mkdir -p "$CFG/fastfetch"
   install -m644 "$tmp/ascii60" "$CFG/fastfetch/nyarch-ascii"
   install -m644 "$tmp/config.new" "$CFG/fastfetch/config.jsonc"
