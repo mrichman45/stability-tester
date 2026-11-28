@@ -1,6 +1,6 @@
 # Nyarch's look on KDE Plasma
 
-Three separate pieces; use any of them. Neither is part of Checkup.
+Four separate pieces; use any of them. Neither is part of Checkup.
 
 ## Nyarch Customize for KDE (`customize/`)
 
@@ -83,6 +83,23 @@ initramfs contains the splash and nothing became unsigned. If not, it switches b
 Same recovery as the boot menu: if it won't boot, Secure Boot off (F2), boot,
 `./nyarch-plymouth.sh undo`, Secure Boot on. To remove the theme package afterwards, undo first,
 then `sudo pacman -R plymouth-theme-nyarch-logo`.
+
+## Nyarch login splash for Plasma (`plasma-splash/`)
+
+The splash Plasma shows after you log in, while the desktop loads. Nyarch has none (it's a GNOME
+distro), so this one is ours in Nyarch's style: the Nyarch logo cycling faces (>w<, OwO, UwU) above
+its scrolling loading bar, switching to ^w^ when the desktop is ready. It reads its pictures from
+the boot splash package, so install that first (`../plymouth`, `makepkg -si`); nothing else is
+downloaded.
+
+```bash
+cd alternatives/nyarch-kde/plasma-splash
+makepkg -si
+```
+
+Then System Settings → Colours & Themes → Splash Screen → **Nyarch**, and press ▶ to try it.
+To go back, pick Breeze there; to remove it, `sudo pacman -R plasma-splash-nyarch`. It only
+changes the login splash; boot files and Secure Boot aren't involved.
 
 ## Credits
 
