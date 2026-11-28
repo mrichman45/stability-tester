@@ -12,6 +12,7 @@ source=()
 
 package() {
   local dest="$pkgdir/usr/share/plasma/look-and-feel/org.nyarch.splash"
+  install -d "${dest%/*}"
   cp -r "$startdir/org.nyarch.splash" "$dest"
   find "$dest" -type d -exec chmod 755 {} + ; find "$dest" -type f -exec chmod 644 {} +
   # Thumbnail for System Settings, made from the installed Nyarch art at build time.
