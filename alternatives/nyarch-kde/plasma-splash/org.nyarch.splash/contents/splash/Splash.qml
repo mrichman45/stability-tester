@@ -18,10 +18,9 @@ Rectangle {
     readonly property var faces: ["gt-w-lt", "OwO", "caret-w-caret", "UwU"]
     property int faceIndex: 0
 
+    // Logins are quick, so the splash is on screen from the first frame (no fade-in).
     onStageChanged: {
-        if (stage == 2) {
-            fadeIn.running = true;
-        } else if (stage == 5) {
+        if (stage == 5) {
             faceTimer.running = false;
             faceIndex = 2;                    // ^w^ : ready
         }
@@ -30,7 +29,6 @@ Rectangle {
     Item {
         id: content
         anchors.fill: parent
-        opacity: 0
 
         Item {
             id: logo
@@ -90,7 +88,7 @@ Rectangle {
                     NumberAnimation on x {
                         from: -track.width
                         to: 0
-                        duration: 2400
+                        duration: 1600
                         loops: Animation.Infinite
                         running: root.animate
                     }
@@ -106,20 +104,11 @@ Rectangle {
 
     Timer {
         id: faceTimer
-        interval: 900
+        interval: 450
         repeat: true
         running: root.animate
         // Cycle >w< -> OwO -> UwU while loading; ^w^ is kept for "ready".
         onTriggered: root.faceIndex = root.faceIndex === 0 ? 1 : (root.faceIndex === 1 ? 3 : 0)
     }
 
-    OpacityAnimator {
-        id: fadeIn
-        running: false
-        target: content
-        from: 0
-        to: 1
-        duration: Kirigami.Units.veryLongDuration * 2
-        easing.type: Easing.InOutQuad
-    }
 }

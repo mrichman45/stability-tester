@@ -2,7 +2,7 @@
 # (install that first, from ../plymouth). Build from this folder with: makepkg -si
 pkgname=plasma-splash-nyarch
 pkgver=1.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Nyarch-style Plasma login splash (Nyarch logo cycling faces, scrolling loading bar)"
 arch=('any')
 license=('GPL-3.0-only')
