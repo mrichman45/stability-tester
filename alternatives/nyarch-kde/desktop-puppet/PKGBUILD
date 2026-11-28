@@ -2,7 +2,7 @@
 # Uses the Live2D viewer that nyarchassistant installs. Build from this folder with: makepkg -si
 pkgname=nyarch-puppet-kde
 pkgver=0.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Acchan on the KDE Plasma desktop (KDE port of Nyarch Linux's DesktopPuppet)"
 arch=('any')
 license=('GPL-3.0-or-later')

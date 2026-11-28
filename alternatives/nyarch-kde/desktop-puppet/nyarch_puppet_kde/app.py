@@ -114,7 +114,7 @@ class Pet(QWebEngineView):
         super().__init__()
         self.args = args
         self.extra_w, self.extra_h = 0.56, 1.0
-        self.model, self.scale = DEFAULT_MODEL, 100.0
+        self.model, self.scale = DEFAULT_MODEL, float(args.scale)
         self.address = serve_viewer(args.viewer) if os.path.isdir(args.viewer) else None
         self.loaded = False
         self.overlay_mode = args.mode
@@ -219,9 +219,14 @@ def main() -> int:
     p.add_argument("--monitor", help="Monitor connector to show the pet on, e.g. eDP-1 (default: primary)")
     p.add_argument("--mode", choices=("overlay", "background"), default="overlay",
                    help="Above other windows (overlay) or below them (background)")
+    p.add_argument("--scale", type=float, default=40, metavar="PERCENT",
+                   help="Size of Acchan in percent (default 40; 100 fills most of the screen). "
+                        "Nyarch Assistant's Zoom Model setting replaces it once connected.")
     p.add_argument("--viewer", default=DEFAULT_VIEWER, help="Live2D viewer folder (default: the one Nyarch Assistant installs)")
     p.add_argument("--port", type=int, default=api.PORT, help=argparse.SUPPRESS)
     args = p.parse_args()
+    if not 5 <= args.scale <= 300:
+        p.error("--scale must be between 5 and 300")
 
     if "KDE" not in os.environ.get("XDG_CURRENT_DESKTOP", "").upper().split(":"):
         print("nyarch-puppet-kde is for KDE Plasma (KWin places its window).", file=sys.stderr)

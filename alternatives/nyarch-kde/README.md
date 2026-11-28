@@ -186,12 +186,13 @@ Acchan, and her eyes follow the cursor. It uses the Live2D viewer and model the 
 ```bash
 cd alternatives/nyarch-kde/desktop-puppet
 makepkg -si
-nyarch-puppet-kde        # try it on its own; Ctrl+C or close it to stop
+nyarch-puppet-kde        # try it on its own (Ctrl+C stops it); --scale 30 makes her smaller
 ```
 
 To have the Assistant start it and move her mouth as she talks, install the extension file
 `/usr/share/nyarch-puppet-kde/nyarch_puppet_kde_extension.py` in the Assistant's extension settings,
-then pick **Nyarch Desktop Puppet (KDE)** as the avatar. Its settings include **Keep below windows**
+then pick **Nyarch Desktop Puppet (KDE)** as the avatar. Its **Zoom Model** setting sets her size
+there (100 fills most of the screen; around 40 is desk-pet sized). Drag her to move her. Its settings include **Keep below windows**
 and **Bring forward while talking**. Above your windows, the transparent pet sits on top of games
 too, so use "Keep below windows" (or close it) while gaming.
 
