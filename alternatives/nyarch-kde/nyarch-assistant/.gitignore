@@ -1,0 +1,7 @@
+src/
+pkg/
+*.pkg.tar.*
+NyarchAssistant/
+build/
+pack.tar.xz
+arch-chan.png

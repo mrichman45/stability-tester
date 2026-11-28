@@ -1,0 +1,56 @@
+# Nyarch Assistant (a fork of Newelle), as Nyarch ships it: a GTK app, which runs fine on Plasma.
+# Pinned to the commit that was looked at. Some dependencies come from the AUR, so build it with
+# paru from this folder, which fetches those too:   paru -Ui
+#
+# It can run terminal commands for you. Outside Flatpak there's no sandbox: they run as you, on this
+# laptop. Its "auto-run" setting is off by default, so it asks first; keep it that way.
+pkgname=nyarchassistant
+_commit=e6ef79395f52ff42f0b4357e0a7c37679097d71c
+pkgver=1.5.0.r0.ge6ef793
+pkgrel=1
+pkgdesc="Nyarch Assistant (Newelle fork): Acchan as an AI assistant"
+arch=('any')
+url="https://github.com/NyarchLinux/NyarchAssistant"
+license=('GPL-3.0-or-later')
+depends=(
+  'python-edge-tts' 'python-requests' 'python-requests-toolbelt' 'python-expandvars'
+  'python-beautifulsoup4' 'python-gobject' 'python-livepng' 'python-lxml-html-clean' 'python-lxml'
+  'python-hatch-fancy-pypi-readme' 'python-hatchling' 'python-newspaper' 'python-openai'
+  'python-pillow' 'python-pyaudio' 'python-pylatexenc' 'python-tiktoken' 'python-matplotlib'
+  'python-markdownify' 'python-mcp' 'python-gtts' 'gtksourceview5' 'python-pysilero-vad'
+  'vte4' 'webkitgtk-6.0' 'python-pydub'
+)
+optdepends=(
+  'python-ollama: run models locally with Ollama'
+  'ollama-cuda: Ollama on the NVIDIA GPU'
+  'python-google-generativeai: Google Gemini'
+  'python-speechrecognition: speech recognition'
+)
+makedepends=('git' 'meson')
+noextract=('pack.tar.xz')
+source=(
+  "git+${url}.git#commit=${_commit}"
+  "https://github.com/NyarchLinux/live2d-lipsync-viewer/releases/download/0.6/pack.tar.xz"
+  "arch-chan.png::https://nyarchlinux.moe/acchan.png"
+)
+# The avatar picture isn't pinned: it's an image, and the app re-downloads it itself when missing.
+sha256sums=('SKIP'
+            '7187016b8fb3093f598803bf8e8bce44abf937c760ff7623928f0e3a99be46a0'
+            'SKIP')
+
+build() {
+  rm -rf build
+  arch-meson NyarchAssistant build
+  meson compile -C build
+}
+
+package() {
+  meson install -C build --destdir "$pkgdir"
+  chmod +x "$pkgdir/usr/bin/nyarchassistant"
+  install -Dm644 NyarchAssistant/README.md -t "$pkgdir/usr/share/doc/$pkgname"
+  install -Dm644 NyarchAssistant/COPYING -t "$pkgdir/usr/share/licenses/$pkgname"
+  local web="$pkgdir/usr/share/nyarchassistant/data/live2d/web"
+  mkdir -p "$web"
+  tar -xJf "$srcdir/pack.tar.xz" -C "$web" --no-same-owner
+  install -m644 "$srcdir/arch-chan.png" "$web/arch-chan.png"
+}

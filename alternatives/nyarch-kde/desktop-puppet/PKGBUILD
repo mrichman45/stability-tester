@@ -1,0 +1,25 @@
+# Acchan on the KDE Plasma desktop: a KDE (Qt) port of Nyarch Linux's DesktopPuppet.
+# Uses the Live2D viewer that nyarchassistant installs. Build from this folder with: makepkg -si
+pkgname=nyarch-puppet-kde
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Acchan on the KDE Plasma desktop (KDE port of Nyarch Linux's DesktopPuppet)"
+arch=('any')
+license=('GPL-3.0-or-later')
+depends=('python' 'pyside6' 'qt6-webengine' 'qt6-tools' 'kwin')
+optdepends=('nyarchassistant: the Live2D viewer and model, and Acchan talking')
+makedepends=('python-build' 'python-installer' 'python-setuptools' 'python-wheel')
+source=()
+
+build() {
+  cd "$startdir"
+  rm -rf build ./*.egg-info
+  python -m build --wheel --no-isolation --outdir "$srcdir/dist"
+}
+
+package() {
+  python -m installer --destdir="$pkgdir" "$srcdir"/dist/*.whl
+  install -Dm644 "$startdir/moe.nyarchlinux.puppetkde.desktop" "$pkgdir/usr/share/applications/moe.nyarchlinux.puppetkde.desktop"
+  install -Dm644 "$startdir/assistant-extension/nyarch_puppet_kde_extension.py" \
+    "$pkgdir/usr/share/nyarch-puppet-kde/nyarch_puppet_kde_extension.py"
+}
