@@ -43,6 +43,31 @@ class ColourToolSettings(unittest.TestCase):
             x.ini_set(MYOU, "CUSTOM", "on_change_hook", "a\nrm -rf ~")
 
 
+class HarunaConfig(unittest.TestCase):
+    MINE = "Counter=2\n\n[Command_0]\nCommand=cycle mute\nType=shortcut\n\n[Shortcuts]\nCommand_0=M\n"
+
+    def test_add_then_remove_gives_back_the_file(self):
+        t = x.kc_set(self.MINE, "Command_nyarch_skip90", "Command", "seek 90 relative")
+        t = x.kc_set(t, "Command_nyarch_skip90", "Type", "shortcut")
+        t = x.kc_set(t, "Shortcuts", "Command_nyarch_skip90", "Alt+Right")
+        self.assertIn("Command_0=M", t)
+        self.assertIn("[Command_nyarch_skip90]", t)
+        t = x.kc_delk(x.kc_delg(t, "Command_nyarch_skip90"), "Shortcuts", "Command_nyarch_skip90")
+        self.assertEqual(t, self.MINE)
+
+    def test_setting_again_replaces_not_duplicates(self):
+        t = x.kc_set(x.kc_set("", "G", "K", "1"), "G", "K", "2")
+        self.assertEqual(t, "[G]\nK=2\n")
+
+    def test_removing_our_only_key_drops_the_empty_group(self):
+        t = x.kc_set("", "Shortcuts", "Command_nyarch_skip90", "Alt+Right")
+        self.assertEqual(x.kc_delk(t, "Shortcuts", "Command_nyarch_skip90"), "")
+
+    def test_newlines_refused(self):
+        with self.assertRaises(SystemExit):
+            x.kc_set("", "G", "K", "seek 90\n[Shortcuts]")
+
+
 class Alacritty(unittest.TestCase):
     def roundtrip(self, text):
         on = x.ala_add(text, IMP)

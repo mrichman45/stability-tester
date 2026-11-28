@@ -8,6 +8,9 @@
   ala-add  FILE IMPORT                 print alacritty.toml importing IMPORT (exit 3 = can't do it safely)
   ala-del  FILE IMPORT                 print alacritty.toml without our import
   ala-has  FILE IMPORT                 exit 0 if alacritty.toml imports IMPORT
+  kc-set   FILE GROUP KEY VALUE        print KDE-style config FILE with [GROUP] KEY=VALUE
+  kc-delg  FILE GROUP                  print FILE without [GROUP]
+  kc-delk  FILE GROUP KEY              print FILE without KEY in [GROUP]
   ff-merge FILE ASCII [STRUCTURE]      print FILE (your fastfetch config, or nothing) with only its logo
                                        swapped for Nyarch's text logo ASCII; everything else is kept.
                                        With no modules in FILE, STRUCTURE (fastfetch --print-structure,
@@ -143,6 +146,71 @@ def ala_del(text: str, imp: str) -> str:
     return "\n".join(out) + ("\n" if out else "")
 
 
+# ----------------------------------------------------------------------------- KDE-style config (Haruna)
+
+def _kc_groups(text: str) -> list[tuple[str | None, list[str]]]:
+    """Split into (group name, lines) blocks; the first block holds lines before any group."""
+    blocks: list[tuple[str | None, list[str]]] = [(None, [])]
+    for line in text.splitlines():
+        m = re.fullmatch(r"\[([^\]]+)\]\s*", line)
+        if m:
+            blocks.append((m.group(1), []))
+        else:
+            blocks[-1][1].append(line)
+    return blocks
+
+
+def _kc_join(blocks) -> str:
+    out: list[str] = []
+    for name, lines in blocks:
+        if name is not None:
+            if out and out[-1].strip() != "":
+                out.append("")
+            out.append(f"[{name}]")
+        out.extend(lines)
+    while out and out[-1].strip() == "":
+        out.pop()
+    return "\n".join(out) + "\n" if out else ""
+
+
+def _kc_check(*parts: str) -> None:
+    for p in parts:
+        if "\n" in p or "\r" in p:
+            raise SystemExit("config values must be one line")
+
+
+def kc_set(text: str, group: str, key: str, value: str) -> str:
+    _kc_check(group, key, value)
+    blocks = _kc_groups(text)
+    for name, lines in blocks:
+        if name == group:
+            for i, l in enumerate(lines):
+                if l.split("=", 1)[0].strip() == key and "=" in l:
+                    lines[i] = f"{key}={value}"
+                    break
+            else:
+                while lines and lines[-1].strip() == "":
+                    lines.pop()
+                lines.append(f"{key}={value}")
+            return _kc_join(blocks)
+    blocks.append((group, [f"{key}={value}"]))
+    return _kc_join(blocks)
+
+
+def kc_delg(text: str, group: str) -> str:
+    return _kc_join([b for b in _kc_groups(text) if b[0] != group])
+
+
+def kc_delk(text: str, group: str, key: str) -> str:
+    blocks = _kc_groups(text)
+    for name, lines in blocks:
+        if name == group:
+            lines[:] = [l for l in lines if not ("=" in l and l.split("=", 1)[0].strip() == key)]
+    # Drop a group left empty by this.
+    blocks = [b for b in blocks if b[0] is None or any(l.strip() for l in b[1])]
+    return _kc_join(blocks)
+
+
 # ----------------------------------------------------------------------------- fastfetch
 
 def _strip_jsonc(text: str) -> str:
@@ -220,6 +288,12 @@ def main(a: list[str]) -> int:
     elif cmd == "ini-put" and len(a) == 5:
         key = a[3]
         sys.stdout.write(ini_del(text, key) if a[4] == "-" else _put_line(text, key, a[4]))
+    elif cmd == "kc-set" and len(a) == 6:
+        sys.stdout.write(kc_set(text, a[3], a[4], a[5]))
+    elif cmd == "kc-delg" and len(a) == 4:
+        sys.stdout.write(kc_delg(text, a[3]))
+    elif cmd == "kc-delk" and len(a) == 5:
+        sys.stdout.write(kc_delk(text, a[3], a[4]))
     elif cmd == "ala-add" and len(a) == 4:
         sys.stdout.write(ala_add(text, a[3]))
     elif cmd == "ala-del" and len(a) == 4:

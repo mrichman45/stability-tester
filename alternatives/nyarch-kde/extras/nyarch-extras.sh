@@ -6,6 +6,8 @@
 #   nyarch-extras.sh fastfetch on|off   Nyarch's logo in your fastfetch (text logo, works in Alacritty); your info stays
 #   nyarch-extras.sh terminal on|off    see-through Alacritty with colours that follow the wallpaper (via pywal)
 #   nyarch-extras.sh icons on|off       Tela circle icons recoloured to your accent colour on every change
+#   nyarch-extras.sh anime on|off       NekoPlay's anime extras in KDE's Haruna player: Anime4K upscaling
+#                                       (Alt+1 1080p, Alt+2 720p, Alt+3 480p anime, Alt+0 off), Alt+Right skips 90 s
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
@@ -24,11 +26,16 @@ HOOK="$DATA/nyarch-kde/bin/nyarch-icons-hook"
 ALA="$CFG/alacritty/alacritty.toml"
 ALA_OURS="$CFG/alacritty/nyarch.toml"
 ALA_IMPORT="~/.config/alacritty/nyarch.toml"
+A4K_URL=https://github.com/bloc97/Anime4K/releases/download/v4.0.1/Anime4K_v4.0.zip
+A4K_SHA=139cd282086457c5adc79caf7b75b8b825091d71c9b54958c18745fea62d7ed7
+A4K="$DATA/nyarch-kde/anime4k"
+HCC="$CFG/haruna/custom-commands.conf"
+HSC="$CFG/haruna/shortcuts.conf"
 
 say()  { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!!\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31mxx\033[0m %s\n' "$*" >&2; exit 1; }
-usage() { sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 [ "$EUID" -ne 0 ] || die "Run this as yourself, not with sudo: it changes your own settings."
 mkdir -p "$STATE"
@@ -182,13 +189,65 @@ icons_off() {
   say "Icons are back to ${prev:-breeze-dark}."
 }
 
+# ------------------------------------------------------------------------- anime (NekoPlay's extras in Haruna)
+# NekoPlay's Anime4K v4.0.1 chains (its presets a, b, c) and its 90-second skip.
+A4K_A="Anime4K_Clamp_Highlights Anime4K_Restore_CNN_M Anime4K_Upscale_CNN_x2_M Anime4K_AutoDownscalePre_x2 Anime4K_AutoDownscalePre_x4 Anime4K_Upscale_CNN_x2_S"
+A4K_B="Anime4K_Clamp_Highlights Anime4K_Restore_CNN_Soft_M Anime4K_Upscale_CNN_x2_M Anime4K_AutoDownscalePre_x2 Anime4K_AutoDownscalePre_x4 Anime4K_Upscale_CNN_x2_S"
+A4K_C="Anime4K_Clamp_Highlights Anime4K_Upscale_Denoise_CNN_x2_M Anime4K_AutoDownscalePre_x2 Anime4K_AutoDownscalePre_x4 Anime4K_Upscale_CNN_x2_S"
+ANIME_IDS="Command_nyarch_upscale_off Command_nyarch_upscale_1080 Command_nyarch_upscale_720 Command_nyarch_upscale_480 Command_nyarch_skip90"
+
+chain() { local s out=""; for s in $1; do out+="${out:+:}$A4K/$s.glsl"; done; printf '%s' "$out"; }
+
+haruna_cmd() {  # id order key command osd
+  local t
+  for t in "Command=$4" "OsdMessage=$5" "Type=shortcut" "Order=$2" "SetOnStartup=true"; do
+    "${PY[@]}" kc-set "$HCC" "$1" "${t%%=*}" "${t#*=}" | put "$HCC"
+  done
+  "${PY[@]}" kc-set "$HSC" Shortcuts "$1" "$3" | put "$HSC"
+}
+
+anime_on() {
+  command -v haruna >/dev/null || die "Haruna isn't installed: sudo pacman -S haruna"
+  ! pgrep -x haruna >/dev/null || die "Close Haruna first (it rewrites its settings when it quits)."
+  command -v bsdtar >/dev/null || command -v unzip >/dev/null || die "Needs bsdtar (libarchive) or unzip to unpack the shaders."
+  fetch "$A4K_URL" "$WORK/a4k.zip" "$A4K_SHA"
+  mkdir -p "$WORK/a4k" "$A4K"
+  if command -v bsdtar >/dev/null; then bsdtar -xf "$WORK/a4k.zip" -C "$WORK/a4k"; else unzip -q "$WORK/a4k.zip" -d "$WORK/a4k"; fi
+  local s
+  for s in $A4K_A $A4K_B $A4K_C; do
+    [ -f "$WORK/a4k/$s.glsl" ] || die "The Anime4K download is missing $s.glsl; nothing was changed."
+    install -m644 "$WORK/a4k/$s.glsl" "$A4K/$s.glsl"
+  done
+  mkdir -p "$CFG/haruna"; touch "$HCC" "$HSC"
+  haruna_cmd Command_nyarch_upscale_off  90 Alt+0 'change-list glsl-shaders clr ""' "Upscale: Off"
+  haruna_cmd Command_nyarch_upscale_1080 91 Alt+1 "change-list glsl-shaders set \"$(chain "$A4K_A")\"" "Upscale: 1080p Anime"
+  haruna_cmd Command_nyarch_upscale_720  92 Alt+2 "change-list glsl-shaders set \"$(chain "$A4K_B")\"" "Upscale: 720p Anime"
+  haruna_cmd Command_nyarch_upscale_480  93 Alt+3 "change-list glsl-shaders set \"$(chain "$A4K_C")\"" "Upscale: 480p Anime"
+  haruna_cmd Command_nyarch_skip90       94 Alt+Right "seek 90 relative" "Skipped 90 seconds"
+  touch "$STATE/anime.on"
+  say "Haruna has NekoPlay's extras: Alt+1/2/3 upscale (1080p/720p/480p anime), Alt+0 off, Alt+Right skips 90 s."
+}
+
+anime_off() {
+  [ -e "$STATE/anime.on" ] || { say "NekoPlay's extras aren't on; nothing to undo."; return; }
+  ! pgrep -x haruna >/dev/null || die "Close Haruna first (it rewrites its settings when it quits)."
+  local id
+  for id in $ANIME_IDS; do
+    [ -f "$HCC" ] && "${PY[@]}" kc-delg "$HCC" "$id" | put "$HCC"
+    [ -f "$HSC" ] && "${PY[@]}" kc-delk "$HSC" Shortcuts "$id" | put "$HSC"
+  done
+  rm -rf "$A4K" "$STATE/anime.on"
+  say "Haruna is back to how it was."
+}
+
 # ------------------------------------------------------------------------- status
 status() {
-  local ff="off" term="off" ic="off"
+  local ff="off" term="off" ic="off" an="off"
+  [ -e "$STATE/anime.on" ] && an="on"
   [ -e "$STATE/fastfetch.backup" ] && ff="on"
   [ -f "$ALA_OURS" ] && term="on"
   [ -e "$STATE/icon-theme" ] && ic="on ($(cat "${XDG_CACHE_HOME:-$HOME/.cache}/nyarch-icons.last" 2>/dev/null || echo 'not built yet'))"
-  echo "fastfetch: $ff"; echo "terminal:  $term"; echo "icons:     $ic"
+  echo "fastfetch: $ff"; echo "terminal:  $term"; echo "icons:     $ic"; echo "anime:     $an"
 }
 
 case "${1:-} ${2:-}" in
@@ -199,5 +258,7 @@ case "${1:-} ${2:-}" in
   "terminal off")     terminal_off ;;
   "icons on")         icons_on ;;
   "icons off")        icons_off ;;
+  "anime on")         anime_on ;;
+  "anime off")        anime_off ;;
   *) usage ;;
 esac

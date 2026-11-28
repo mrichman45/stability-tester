@@ -132,6 +132,7 @@ cd alternatives/nyarch-kde/extras
 ./nyarch-extras.sh fastfetch on   # Nyarch's logo in your fastfetch (as text: Alacritty can't show pictures)
 ./nyarch-extras.sh terminal on    # Alacritty see-through (82%, blurred), colours follow the wallpaper
 ./nyarch-extras.sh icons on       # Tela circle icons recoloured to your accent on every colour change
+./nyarch-extras.sh anime on       # NekoPlay's anime extras in KDE's Haruna player (close Haruna first)
 ```
 
 - **fastfetch** swaps only the logo for Nyarch's colour text logo (pinned, checked by SHA-256): your
@@ -143,7 +144,22 @@ cd alternatives/nyarch-kde/extras
   `on_change_hook`, so the icons are rebuilt in the new accent colour each time it changes, like
   Nyarch does on GNOME. It won't replace a hook you already use. Log: `~/.cache/nyarch-icons.log`.
 
+- **anime** brings NekoPlay (Nyarch's GNOME-only anime player) to KDE's own mpv player, Haruna:
+  NekoPlay's three Anime4K v4.0.1 upscaling presets (official release, pinned by SHA-256) as
+  **Alt+1** (1080p anime), **Alt+2** (720p), **Alt+3** (480p) and **Alt+0** (off), and NekoPlay's
+  opening skip as **Alt+Right** (+90 s). NekoPlay uses Ctrl+0–3, but Haruna already uses those for
+  resetting zoom, contrast and brightness. They show in Haruna under Settings → Custom commands.
+
 Tests: `python3 -m unittest test_nyarch_extras` (in `extras/`).
+
+## Nyarch Tour (`nyarch-tour/`)
+
+Nyarch's own KDE walkthrough of its features, pinned to a reviewed commit: `makepkg -si` in that
+folder. Its "snapshots" button opens Timeshift, which this laptop doesn't use (snapper does).
+
+Nyarch's other KDE apps are left out on purpose: **Nyarch Scripts** runs scripts downloaded live as
+root (some wipe pacman's keyring), and **Nyarch Updater** runs `pacman -Syu --noconfirm`, skipping
+your update reviews; CachyOS's updater covers it.
 
 ## Credits
 
@@ -152,4 +168,5 @@ Based on [Nyarch Linux](https://github.com/NyarchLinux/NyarchLinux) and its
 Nyarch's. The boot art is by RavioliMavioli and the splash adaptation by Cloveian, as credited by Nyarch Linux. Colours come from
 [KDE Material You Colors](https://github.com/luisbocanegra/kde-material-you-colors); accent icons use
 [Tela circle](https://github.com/vinceliuice/Tela-circle-icon-theme) by vinceliuice; terminal colours use
-[pywal16](https://github.com/eylles/pywal16).
+[pywal16](https://github.com/eylles/pywal16); upscaling uses
+[Anime4K](https://github.com/bloc97/Anime4K) by bloc97 (MIT) in [Haruna](https://haruna.kde.org).
