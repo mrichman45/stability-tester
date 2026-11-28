@@ -98,6 +98,8 @@ makepkg -si
 ```
 
 Then System Settings → Colours & Themes → Splash Screen → **Nyarch**, and press ▶ to try it.
+Plasma also lists it under **Global Theme** (it borrows Breeze's defaults to fill the gaps), so
+don't apply it there: that would reset your colours, icons and window style to Breeze's.
 To go back, pick Breeze there; to remove it, `sudo pacman -R plasma-splash-nyarch`. It only
 changes the login splash; boot files and Secure Boot aren't involved.
 

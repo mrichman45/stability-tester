@@ -5,7 +5,7 @@
         "Description": "Nyarch-style login splash: the Nyarch logo cycling faces above a scrolling loading bar",
         "Id": "org.nyarch.splash",
         "License": "GPL-3.0-only",
-        "Name": "Nyarch",
+        "Name": "Nyarch (login splash only, use under Splash Screen)",
         "Version": "1.0"
     }
 }
