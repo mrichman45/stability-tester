@@ -1,0 +1,95 @@
+"""Run:  python3 -m unittest test_nyarch_extras   (from this folder)"""
+import tomllib
+import unittest
+
+import nyarch_extras as x
+
+IMP = "~/.config/alacritty/nyarch.toml"
+MYOU = "[CUSTOM]\nmonitor = 0\n#pywal=True\n#on_change_hook = notify-send hi\nlight = False\n"
+
+
+class ColourToolSettings(unittest.TestCase):
+    def test_set_then_put_back_commented(self):
+        on = x.ini_set(MYOU, "CUSTOM", "pywal", "True")
+        self.assertEqual(x.ini_get(on, "pywal"), "pywal = True")
+        off = x.ini_put(on, "pywal", None)
+        self.assertIsNone(x.ini_get(off, "pywal"))
+        self.assertIn("light = False", off)
+
+    def test_put_back_an_original_value(self):
+        mine = MYOU.replace("#pywal=True", "pywal = False")
+        on = x.ini_set(mine, "CUSTOM", "pywal", "True")
+        back = x._put_line(on, "pywal", "pywal = False")
+        self.assertEqual(x.ini_get(back, "pywal"), "pywal = False")
+        self.assertEqual(back.count("pywal"), 1)
+
+    def test_saved_line_comes_back_word_for_word(self):
+        saved = x.ini_raw(MYOU, "pywal")
+        on = x.ini_set(MYOU, "CUSTOM", "pywal", "True")
+        self.assertEqual(x._put_line(on, "pywal", saved), MYOU)
+
+    def test_key_that_was_absent_is_removed_again(self):
+        base = "[CUSTOM]\nlight = False\n"
+        self.assertIsNone(x.ini_raw(base, "pywal"))
+        self.assertEqual(x.ini_del(x.ini_set(base, "CUSTOM", "pywal", "True"), "pywal"), base)
+
+    def test_inserted_under_section_when_absent(self):
+        out = x.ini_set("[CUSTOM]\nlight = False\n", "CUSTOM", "on_change_hook", "/h")
+        lines = out.splitlines()
+        self.assertLess(lines.index("[CUSTOM]"), lines.index("on_change_hook = /h"))
+
+    def test_multiline_value_refused(self):
+        with self.assertRaises(SystemExit):
+            x.ini_set(MYOU, "CUSTOM", "on_change_hook", "a\nrm -rf ~")
+
+
+class Alacritty(unittest.TestCase):
+    def roundtrip(self, text):
+        on = x.ala_add(text, IMP)
+        self.assertTrue(x.ala_has(on, IMP))
+        tomllib.loads(on)
+        self.assertEqual(x.ala_add(on, IMP), on)          # twice = once
+        return on, x.ala_del(on, IMP)
+
+    def test_empty_file(self):
+        on, off = self.roundtrip("")
+        self.assertEqual(off, "")
+
+    def test_existing_tables_untouched(self):
+        cfg = 'live_config_reload = true\n\n[window]\nopacity = 1.0\n\n[font]\nsize = 12\n'
+        on, off = self.roundtrip(cfg)
+        self.assertEqual(tomllib.loads(on)["window"]["opacity"], 1.0)   # theirs still wins
+        self.assertEqual(off, cfg)
+
+    def test_general_table_without_import(self):
+        cfg = '[general]\nlive_config_reload = true\n\n[font]\nsize = 11\n'
+        on, off = self.roundtrip(cfg)
+        self.assertEqual(off, cfg)
+
+    def test_existing_import_list_is_left_to_the_person(self):
+        for cfg in ('[general]\nimport = ["~/x.toml"]\n', 'import = ["~/x.toml"]\n'):
+            with self.assertRaises(SystemExit) as e:
+                x.ala_add(cfg, IMP)
+            self.assertEqual(e.exception.code, 3)
+
+    def test_broken_file_is_not_touched(self):
+        with self.assertRaises(SystemExit):
+            x.ala_add("[window\nopacity=", IMP)
+
+
+class Fastfetch(unittest.TestCase):
+    CFG = '{\n "logo": {\n  "source": "~/.config/fastfetch/logo.png",\n  "type": "kitty",\n  "height": 14\n }\n}\n'
+
+    def test_switches_to_text_logo(self):
+        out = x.ff_patch(self.CFG, "~/.config/fastfetch/nyarch-ascii")
+        self.assertIn('"type": "file-raw"', out)
+        self.assertIn("nyarch-ascii", out)
+        self.assertNotIn("logo.png", out)
+
+    def test_unexpected_shape_is_refused(self):
+        with self.assertRaises(SystemExit):
+            x.ff_patch(self.CFG.replace('"kitty"', '"sixel"'), "a")
+
+
+if __name__ == "__main__":
+    unittest.main()

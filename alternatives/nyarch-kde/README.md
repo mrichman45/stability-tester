@@ -1,6 +1,6 @@
 # Nyarch's look on KDE Plasma
 
-Four separate pieces; use any of them. Neither is part of Checkup.
+Separate pieces; use any of them. Neither is part of Checkup.
 
 ## Nyarch Customize for KDE (`customize/`)
 
@@ -103,9 +103,52 @@ don't apply it there: that would reset your colours, icons and window style to B
 To go back, pick Breeze there; to remove it, `sudo pacman -R plasma-splash-nyarch`. It only
 changes the login splash; boot files and Secure Boot aren't involved.
 
+## Catgirl Downloader (`catgirl-downloader/`)
+
+Nyarch's image browser, KDE version (Qt + Kirigami), built as a normal package instead of the
+Flatpak upstream ships:
+
+```bash
+cd alternatives/nyarch-kde/catgirl-downloader
+makepkg -si          # run again later to update it to the newest code
+```
+
+## Japanese and other CJK text
+
+Nyarch installs Noto CJK so Japanese, Chinese and Korean text shows properly everywhere:
+
+```bash
+sudo pacman -S --needed noto-fonts-cjk
+```
+
+## Extras: greeting, terminal, icons (`extras/`)
+
+`nyarch-extras.sh` adds the rest of Nyarch's desktop touches. Each part turns on and off on its
+own, and `off` puts back exactly what was there. Run it as yourself, not with sudo.
+
+```bash
+cd alternatives/nyarch-kde/extras
+./nyarch-extras.sh status
+./nyarch-extras.sh fastfetch on   # Nyarch's fastfetch with its text logo (Alacritty can't show pictures)
+./nyarch-extras.sh terminal on    # Alacritty see-through (82%, blurred), colours follow the wallpaper
+./nyarch-extras.sh icons on       # Tela circle icons recoloured to your accent on every colour change
+```
+
+- **fastfetch** downloads Nyarch's config and text logo (pinned, checked by SHA-256), keeps a copy
+  of your own `~/.config/fastfetch`, and only adds a fish greeting if nothing runs fastfetch yet.
+- **terminal** turns on pywal in KDE Material You Colors and imports `~/.config/alacritty/nyarch.toml`
+  from your `alacritty.toml`; settings you set yourself in `alacritty.toml` still win.
+- **icons** downloads the Tela circle icon theme (pinned commit) and sets KDE Material You Colors'
+  `on_change_hook`, so the icons are rebuilt in the new accent colour each time it changes, like
+  Nyarch does on GNOME. It won't replace a hook you already use. Log: `~/.cache/nyarch-icons.log`.
+
+Tests: `python3 -m unittest test_nyarch_extras` (in `extras/`).
+
 ## Credits
 
 Based on [Nyarch Linux](https://github.com/NyarchLinux/NyarchLinux) and its
 [Customize app](https://github.com/NyarchLinux/NyarchCustomize) (GPL-3.0); the accent colours are
 Nyarch's. The boot art is by RavioliMavioli and the splash adaptation by Cloveian, as credited by Nyarch Linux. Colours come from
-[KDE Material You Colors](https://github.com/luisbocanegra/kde-material-you-colors).
+[KDE Material You Colors](https://github.com/luisbocanegra/kde-material-you-colors); accent icons use
+[Tela circle](https://github.com/vinceliuice/Tela-circle-icon-theme) by vinceliuice; terminal colours use
+[pywal16](https://github.com/eylles/pywal16).
