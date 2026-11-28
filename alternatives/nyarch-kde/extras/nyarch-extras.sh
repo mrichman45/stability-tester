@@ -6,6 +6,8 @@
 #   nyarch-extras.sh fastfetch on|off   Nyarch's logo in your fastfetch (text logo, works in Alacritty); your info stays
 #   nyarch-extras.sh terminal on|off    see-through Alacritty with colours that follow the wallpaper (via pywal)
 #   nyarch-extras.sh icons on|off       Tela circle icons recoloured to your accent colour on every change
+#   nyarch-extras.sh wallpapers on|off  Nyarch's five wallpapers in ~/Pictures/Nyarch
+#   nyarch-extras.sh launcher on|off    Nyarch's mascot as the application launcher icon
 #   nyarch-extras.sh anime on|off       NekoPlay's anime extras in KDE's Haruna player: Anime4K upscaling
 #                                       (Alt+1 1080p, Alt+2 720p, Alt+3 480p anime, Alt+0 off), Alt+Right skips 90 s
 set -euo pipefail
@@ -26,6 +28,8 @@ HOOK="$DATA/nyarch-kde/bin/nyarch-icons-hook"
 ALA="$CFG/alacritty/alacritty.toml"
 ALA_OURS="$CFG/alacritty/nyarch.toml"
 ALA_IMPORT="~/.config/alacritty/nyarch.toml"
+LOGO_SHA=da3e518a7984b9dbace1c3de8c2ccdda0b7750558e4650ffbc45a50ebbb33072
+LOGO="$DATA/icons/nyarch-launcher.png"
 A4K_URL=https://github.com/bloc97/Anime4K/releases/download/v4.0.1/Anime4K_v4.0.zip
 A4K_SHA=139cd282086457c5adc79caf7b75b8b825091d71c9b54958c18745fea62d7ed7
 A4K="$DATA/nyarch-kde/anime4k"
@@ -35,7 +39,7 @@ HSC="$CFG/haruna/shortcuts.conf"
 say()  { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[1;33m!!\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31mxx\033[0m %s\n' "$*" >&2; exit 1; }
-usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 [ "$EUID" -ne 0 ] || die "Run this as yourself, not with sudo: it changes your own settings."
 mkdir -p "$STATE"
@@ -240,14 +244,76 @@ anime_off() {
   say "Haruna is back to how it was."
 }
 
+# ------------------------------------------------------------------------- wallpapers
+WALLS="$HOME/Pictures/Nyarch"
+WALL_BASE=https://raw.githubusercontent.com/NyarchLinux/NyarchLinux/5088f5cbd80131176cdb2a669e8cfb7ce580312a/Gnome/etc/skel/.local/share/backgrounds
+# saved name | file in Nyarch's repo | SHA-256
+WALL_LIST="nyarch-logo.png|Nyarch_Wallpaper.png|62fd1e2d2c40a776c5378acf8f45a55daa1b9981afb972696080b5f031d0e33c
+nyarch-logo-name.png|Nyarch_Wallpaper_Name.png|7cbc21207cad84c1a7b30f205d5f858801f8b343d99cb1e98bce9020e9db5958
+nyarch-blonde-catgirl.jpg|anime-girls-picture-in-picture-anime-cat-girl-blonde-hd-wallpaper-c876fd9810102c48e03c310e8822149a.jpg|f4d6878357a7e92d7f24fa66ff03163e0bd623aed7f4e8e322f0588eeee05273
+nyarch-acchan.png|archlinux.png|53f2d290afec4dfeed2c20b25ba85b35131f3cfec1a1682b9517d0aeff5442b5
+nyarch-nyaight-neko.png|nyaight-neko.png|8a973ea0f15a3089e3144e1ad34eb96f9cfbbb2e196ae7e0cdae4b0462f49401"
+
+wallpapers_on() {
+  local name src sha
+  while IFS='|' read -r name src sha; do
+    fetch "$WALL_BASE/$src" "$WORK/$name" "$sha"
+  done <<< "$WALL_LIST"
+  [ -d "$WALLS" ] || touch "$STATE/walls.created"
+  mkdir -p "$WALLS"
+  while IFS='|' read -r name src sha; do install -m644 "$WORK/$name" "$WALLS/$name"; done <<< "$WALL_LIST"
+  touch "$STATE/walls.on"
+  say "Nyarch's wallpapers are in $WALLS. Right-click the desktop > Desktop and Wallpaper > Add to use one."
+}
+
+wallpapers_off() {
+  [ -e "$STATE/walls.on" ] || { say "Nyarch's wallpapers aren't added; nothing to undo."; return; }
+  local name src sha
+  while IFS='|' read -r name src sha; do rm -f "$WALLS/$name"; done <<< "$WALL_LIST"
+  if [ -e "$STATE/walls.created" ]; then rmdir "$WALLS" 2>/dev/null || warn "$WALLS has other files in it, so it was kept."; fi
+  rm -f "$STATE/walls.on" "$STATE/walls.created"
+  say "Nyarch's wallpapers are removed. If one was your wallpaper, pick another (Plasma loses it at the next login)."
+}
+
+# ------------------------------------------------------------------------- launcher icon
+LAUNCHERS="['org.kde.plasma.kickoff','org.kde.plasma.kicker','org.kde.plasma.kickerdash']"
+
+plasma_js() {
+  qdbus6 org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell.evaluateScript "$1"
+}
+
+launcher_on() {
+  command -v qdbus6 >/dev/null || die "qdbus6 is missing (qt6-tools)."
+  fetch "$NYARCH/logo.png" "$WORK/logo.png" "$LOGO_SHA"     # Nyarch's mascot, no lettering
+  install -Dm644 "$WORK/logo.png" "$LOGO"
+  local out
+  out=$(plasma_js "var r={}; panels().forEach(function(p){ $LAUNCHERS.forEach(function(t){ p.widgets(t).forEach(function(w){ w.currentConfigGroup=['General']; r[w.id]=w.readConfig('icon',''); w.writeConfig('icon','$LOGO'); w.reloadConfig(); }); }); }); print(JSON.stringify(r));") \
+    || die "Plasma refused the change: $out"
+  [ "$out" != "{}" ] || { rm -f "$LOGO"; die "No application launcher found on your panels; nothing was changed."; }
+  # Remember each launcher's old icon (only the first time), so "off" can put it back.
+  [ -s "$STATE/launcher.json" ] || printf '%s\n' "$out" > "$STATE/launcher.json"
+  say "The application launcher shows Nyarch's mascot."
+}
+
+launcher_off() {
+  [ -s "$STATE/launcher.json" ] || { say "The Nyarch launcher icon isn't on; nothing to undo."; return; }
+  local saved; saved=$(cat "$STATE/launcher.json")
+  plasma_js "var s=$saved; panels().forEach(function(p){ $LAUNCHERS.forEach(function(t){ p.widgets(t).forEach(function(w){ if (s.hasOwnProperty(String(w.id))) { var v=s[String(w.id)]; if (!v || v=='$LOGO') v='start-here-kde-symbolic'; w.currentConfigGroup=['General']; w.writeConfig('icon', v); w.reloadConfig(); } }); }); });" >/dev/null \
+    || die "Plasma refused the change; your icon is unchanged."
+  rm -f "$STATE/launcher.json" "$LOGO"
+  say "The application launcher icon is back to how it was."
+}
+
 # ------------------------------------------------------------------------- status
 status() {
-  local ff="off" term="off" ic="off" an="off"
+  local ff="off" term="off" ic="off" an="off" la="off" wa="off"
+  [ -e "$STATE/walls.on" ] && wa="on"
+  [ -s "$STATE/launcher.json" ] && la="on"
   [ -e "$STATE/anime.on" ] && an="on"
   [ -e "$STATE/fastfetch.backup" ] && ff="on"
   [ -f "$ALA_OURS" ] && term="on"
   [ -e "$STATE/icon-theme" ] && ic="on ($(cat "${XDG_CACHE_HOME:-$HOME/.cache}/nyarch-icons.last" 2>/dev/null || echo 'not built yet'))"
-  echo "fastfetch: $ff"; echo "terminal:  $term"; echo "icons:     $ic"; echo "anime:     $an"
+  echo "fastfetch: $ff"; echo "terminal:  $term"; echo "icons:     $ic"; echo "anime:     $an"; echo "launcher:  $la"; echo "wallpapers: $wa"
 }
 
 case "${1:-} ${2:-}" in
@@ -258,6 +324,10 @@ case "${1:-} ${2:-}" in
   "terminal off")     terminal_off ;;
   "icons on")         icons_on ;;
   "icons off")        icons_off ;;
+  "wallpapers on")    wallpapers_on ;;
+  "wallpapers off")   wallpapers_off ;;
+  "launcher on")      launcher_on ;;
+  "launcher off")     launcher_off ;;
   "anime on")         anime_on ;;
   "anime off")        anime_off ;;
   *) usage ;;

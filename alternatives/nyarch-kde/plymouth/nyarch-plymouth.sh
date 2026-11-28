@@ -80,6 +80,23 @@ hook_present() {
   # A missing drop-in folder makes the first grep fail; with pipefail that would read as "no hook".
   { grep -hsE '^\s*HOOKS=' /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d/*.conf || true; } | grep -w plymouth >/dev/null
 }
+# The splash can only draw on the screen once its graphics driver is loaded, so that driver must be
+# in the initramfs ("early KMS"). CachyOS's hardware tool drops the generic kms hook on NVIDIA
+# laptops, so the built-in screen's driver is added by name when it's missing.
+EARLY_KMS_CONF=/etc/mkinitcpio.conf.d/20-nyarch-early-kms.conf
+panel_driver() {
+  local s card drv
+  for s in /sys/class/drm/card*-eDP-*/status; do
+    [ "$(cat "$s" 2>/dev/null)" = connected ] || continue
+    card=${s%%-eDP-*}
+    drv=$(basename "$(readlink -f "$card/device/driver")" 2>/dev/null)
+    printf '%s\n' "$drv"; return
+  done
+}
+early_kms_present() {  # module
+  { grep -hsE '^\s*MODULES' /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d/*.conf || true; } | grep -w "$1" >/dev/null
+}
+
 splash_on() {
   grep -qw splash /proc/cmdline || grep -qsE '^KERNEL_CMDLINE.*\bsplash\b' /etc/default/limine
 }
@@ -98,6 +115,7 @@ if [ "$MODE" = undo ]; then
   if [ "$CURRENT" = "$PREV" ]; then say "The splash is already $PREV; nothing to undo."; exit 0; fi
   say "Switching the splash back to $PREV and rebuilding"
   mark
+  if [ -e "$STATE/early-kms-added" ]; then rm -f "$EARLY_KMS_CONF" "$STATE/early-kms-added"; fi
   plymouth-set-default-theme "$PREV"
   refresh
   theme_in_initramfs "$PREV" || die "The rebuilt initramfs doesn't contain $PREV. Don't reboot; send the output above."
@@ -109,6 +127,13 @@ fi
 # ------------------------------------------------------------------------- checks
 [ -f "$THEMES/$THEME/$THEME.plymouth" ] || die "Nyarch's splash isn't installed. In this folder run: makepkg -si   Nothing was changed."
 HOOK=no; hook_present && HOOK=yes
+KMS_DRV=$(panel_driver || true)
+KMS=""
+case "$KMS_DRV" in
+  i915|xe|amdgpu) early_kms_present "$KMS_DRV" && KMS="$KMS_DRV (already loaded early)" || KMS="$KMS_DRV (will be loaded early)" ;;
+  nvidia*) KMS="$KMS_DRV: the NVIDIA GPU drives the screen; the splash may only show at shutdown" ;;
+  *) KMS="unknown (${KMS_DRV:-no built-in screen found})" ;;
+esac
 SPLASH=no; splash_on && SPLASH=yes
 H=$(cat /sys/class/drm/card*-eDP-*/modes 2>/dev/null | head -n1 | cut -dx -f2 | tr -dc 0-9 || true)
 TIER="?"
@@ -122,6 +147,7 @@ report() {
   echo "New splash:         $THEME (its ${TIER} pictures, picked from your screen height)"
   echo "plymouth hook:      $HOOK"
   echo "'splash' on boot:   $SPLASH"
+  echo "Screen driver:      $KMS"
   echo "Secure Boot: $SECURE   config enrollment: $ENROLL"
   echo "Initramfs images on $BOOT (the ones limine-update builds get rebuilt):"; initramfs_files | sed 's/^/  /'
 }
@@ -154,6 +180,7 @@ say "Saved your current splash ($CURRENT) for undo"
 rollback() {
   warn "$1 Switching back to $CURRENT."
   mark
+  if [ -e "$STATE/early-kms-added" ]; then rm -f "$EARLY_KMS_CONF" "$STATE/early-kms-added"; fi
   plymouth-set-default-theme "$CURRENT" || true
   refresh || true
   if theme_in_initramfs "$CURRENT" && signed_ok; then warn "Rolled back; the splash is $CURRENT again."; rm -f "$STATE/previous-theme"
@@ -162,6 +189,11 @@ rollback() {
 }
 
 mark
+if [[ "$KMS" == *"will be loaded early"* ]]; then
+  printf '# Added by nyarch-plymouth.sh: load the screen driver early so the boot splash can show.\nMODULES+=(%s)\n' "$KMS_DRV" > "$EARLY_KMS_CONF"
+  touch "$STATE/early-kms-added"
+  say "Loading $KMS_DRV early so the splash shows at startup"
+fi
 plymouth-set-default-theme "$THEME" || rollback "Couldn't set the theme."
 say "Rebuilding the initramfs and re-enrolling Limine's config"
 refresh || rollback "limine-update or limine-enroll-config failed."

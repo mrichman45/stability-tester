@@ -89,6 +89,80 @@ Checkup still tests the ones it can and says what to do.
 | OnlyOffice (for documents that must look exactly like Word) | Word processor | optional (unticked) |
 | KNotes sticky notes in their own window | Sticky notes | optional (unticked) |
 
+## Optional: the Nyarch look
+
+Nyarch Linux's anime look, ported to KDE Plasma: its Customize app, wallpapers, boot menu art,
+boot and login splashes, launcher icon, icons in the accent colour, fastfetch logo and its apps.
+It isn't part of Checkup; everything is in [`alternatives/nyarch-kde/`](../alternatives/nyarch-kde/),
+and every piece has an undo. Do it after the rest of this guide, Secure Boot included: the boot
+pieces re-sign Limine themselves.
+
+**This laptop:** the Intel graphics always drives the screen (the GTX 1650 has no switch to take it
+over), so the boot splash script loads the Intel driver early by itself, or the splash only shows
+at shutdown. The boot menu art is cropped to the screen's own resolution automatically.
+
+1. Update the repo and install what the pieces use (`paru` also fetches the AUR one,
+   kde-material-you-colors):
+   ```bash
+   cd ~/.local/src/stability-tester && git pull
+   paru -S --needed kde-material-you-colors kdeplasma-addons noto-fonts-cjk komikku nyancat haruna
+   ```
+2. **Nyarch Customize** (panel layouts, effects, accent colours, desktop icons):
+   ```bash
+   cd ~/.local/src/stability-tester/alternatives/nyarch-kde/customize && makepkg -si
+   ```
+   Open it from the app menu. Every layout change is backed up first; **Restore** brings the old
+   panels back. On **Colours**, turn on wallpaper colours (the icons and terminal below follow them).
+3. **Wallpapers, launcher icon, fastfetch logo, accent icons, anime player extras.** Run these as
+   yourself, not with sudo:
+   ```bash
+   cd ~/.local/src/stability-tester/alternatives/nyarch-kde/extras
+   ./nyarch-extras.sh wallpapers on   # five wallpapers in ~/Pictures/Nyarch
+   ./nyarch-extras.sh launcher on     # Nyarch's mascot on the app launcher
+   ./nyarch-extras.sh fastfetch on    # Nyarch's logo in the terminal greeting; your info stays
+   ./nyarch-extras.sh icons on        # icons recoloured to the accent colour on every change
+   ./nyarch-extras.sh anime on        # Haruna: Alt+1/2/3 upscale anime, Alt+0 off, Alt+Right skip 90 s
+   ```
+   Close Haruna before `anime on`. Pick a wallpaper: right-click the desktop → **Desktop and
+   Wallpaper** → **Add** → `~/Pictures/Nyarch`.
+4. **Terminal look:** with Alacritty, `./nyarch-extras.sh terminal on` makes it see-through with
+   wallpaper colours. Konsole needs nothing: KDE Material You Colors themes it already.
+5. **Catgirl Downloader and Nyarch Tour** (Nyarch's own KDE apps):
+   ```bash
+   cd ~/.local/src/stability-tester/alternatives/nyarch-kde/catgirl-downloader && makepkg -si
+   cd ../nyarch-tour && makepkg -si
+   ```
+6. **Login screen background:** System Settings → search **Login Screen** → set the background to
+   `~/Pictures/Nyarch/nyarch-acchan.png` (or another), **Apply**, enter the password.
+7. **Login splash** (shows for a moment after logging in):
+   ```bash
+   cd ~/.local/src/stability-tester/alternatives/nyarch-kde/plymouth && makepkg -si   # needed first: its pictures
+   cd ../plasma-splash && makepkg -si
+   ```
+   System Settings → **Splash Screen** → **Nyarch**. It also appears under **Global Theme**; don't
+   apply it there (that resets colours and icons to Breeze).
+8. **Boot menu art and boot splash.** Look at each preview before applying:
+   ```bash
+   cd ~/.local/src/stability-tester/alternatives/nyarch-kde/limine
+   ./nyarch-limine.sh preview
+   ./nyarch-limine.sh apply
+   cd ../plymouth
+   ./nyarch-plymouth.sh preview     # "Screen driver: i915 (will be loaded early)" is expected here
+   ./nyarch-plymouth.sh apply
+   ```
+   Apply only if each preview ends with "Secure Boot: yes   config enrollment: yes" (or "no / no"
+   before Secure Boot is set up). Each `apply` must finish with **Done**; anything with `!!` or
+   "Don't reboot" means don't reboot. Then reboot.
+
+**If it won't boot after step 8:** F2 at the MSI logo → Secure Boot off → boot →
+`./nyarch-plymouth.sh undo` (in `plymouth/`) and `./nyarch-limine.sh undo` (in `limine/`) →
+Secure Boot back on.
+
+**Undo anything:** each script takes `off` or `undo` (`./nyarch-extras.sh status` shows what's on);
+packages come off with `sudo pacman -R <name>`. Details for every piece are in
+[`alternatives/nyarch-kde/README.md`](../alternatives/nyarch-kde/README.md).
+
+---
 ## Updates and packages
 
 <a id="reading-an-update-list"></a>

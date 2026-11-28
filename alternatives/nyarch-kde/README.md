@@ -76,7 +76,10 @@ makepkg -si                    # installs the theme; files pinned to one Nyarch 
 ./nyarch-plymouth.sh undo      # back to the splash you had
 ```
 
-`apply` saves your current splash's name, switches to Nyarch's, runs `limine-update` (new
+If the built-in screen's graphics driver isn't loaded early (CachyOS leaves it out on NVIDIA
+laptops), `apply` adds it in `/etc/mkinitcpio.conf.d/20-nyarch-early-kms.conf`, otherwise the
+splash only shows at shutdown; undo removes that file again. `apply` saves your current splash's
+name, switches to Nyarch's, runs `limine-update` (new
 initramfs, re-enrolled config, re-signed Limine, as for the boot menu), then checks every rebuilt
 initramfs contains the splash and nothing became unsigned. If not, it switches back by itself.
 
@@ -129,6 +132,8 @@ own, and `off` puts back exactly what was there. Run it as yourself, not with su
 ```bash
 cd alternatives/nyarch-kde/extras
 ./nyarch-extras.sh status
+./nyarch-extras.sh wallpapers on  # Nyarch's five wallpapers in ~/Pictures/Nyarch
+./nyarch-extras.sh launcher on    # Nyarch's mascot as the application launcher icon
 ./nyarch-extras.sh fastfetch on   # Nyarch's logo in your fastfetch (as text: Alacritty can't show pictures)
 ./nyarch-extras.sh terminal on    # Alacritty see-through (82%, blurred), colours follow the wallpaper
 ./nyarch-extras.sh icons on       # Tela circle icons recoloured to your accent on every colour change
