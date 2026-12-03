@@ -289,7 +289,7 @@ Checkup found these on the laptop and added them to its profile, so **Set up thi
 
 **Apps**
 ```bash
-sudo pacman -S --needed bup cups-browsed discover kup packagekit-qt6 print-manager sddm-kcm
+sudo pacman -S --needed bup cups-browsed discover github-cli kup packagekit-qt6 print-manager sddm-kcm
 ```
 
 **Services**
@@ -311,6 +311,20 @@ sudo usermod -aG nopasswdlogin <your-username>
 Entries below are added automatically by Checkup when a problem it found has been fixed.
 
 <!-- checkup:fix-log -->
+
+### 2026-12-03 · Lenovo V14 G5 (i7-13620H) · NTFS USB drives open even after Windows (in-use mark cleared automatically)
+- **Problem:** Missing: ntfs-usb-autofix@.service
+- **Fix:** NTFS USB drives open even after Windows (in-use mark cleared automatically)
+- **More:** [NTFS USB drives open even after Windows (in-use mark cleared automatically)](#set-up-this-laptop-the-guide-s-steps)
+
+
+
+### 2026-12-03 · Lenovo V14 G5 (i7-13620H) · System up to date
+- **Problem:** 4 updates available.
+- **Fix:** Updated the system
+- **More:** [System up to date](#reading-an-update-list)
+
+
 
 ### 2026-12-03 · Lenovo i7-13620H · Secure Boot files signed
 - **Problem:** Not signed (the laptop won't boot them): /boot/EFI/BOOT/BOOTX64.EFI, /boot/cc8a099c2f084938bd8561bde2a6d2ca/limine_history/vmlinuz_sha256_c945f7e28e1824bf4fdefbdde244b007399969f18fb9971e3f7b2c90672b5b32, /boot/cc8a099c2f084938bd8561bde2a6d2ca/limine_history/vmlinuz_sha256_cfcf0f5b83c0300573dff9c91b2bf84750bbfa8eb61d8bda3e4fd2301aa0a446
