@@ -161,6 +161,33 @@ rm -rf ~/.cache/vlc                 # if it still complains
 
 ---
 
+## Camera
+
+<a id="webcam"></a>
+### Webcam not detected
+
+1. Check the camera isn't switched off: the privacy shutter over the lens, or the camera key in the top row
+   (the one with a camera icon) if this model has one.
+2. `ls /dev/video*` should list `/dev/video0` (`video1` is metadata).
+3. Test with `guvcview`. Only one app can use the camera at a time, and **a camera handed to Windows in
+   WinBoat disappears from Linux** until it is removed from WinBoat's USB Passthrough list.
+
+<a id="kcm-webcam"></a>
+### Webcam settings page in System Settings
+
+Installed from [kcm-webcam](https://github.com/mrichman45/kcm-webcam): **System Settings → Webcam** sets
+brightness, exposure and the rest. Settings saved with **Apply** are restored at login and when the camera
+comes back from Windows, as long as the service is enabled:
+```bash
+git clone https://github.com/mrichman45/kcm-webcam ~/.local/src/kcm-webcam
+cd ~/.local/src/kcm-webcam && makepkg -si
+systemctl --user enable --now webcam-settings.service
+```
+If the page disappears after a big KDE update, run `makepkg -sif` in `~/.local/src/kcm-webcam` (Checkup
+downloads it again if it is missing).
+
+---
+
 ## Drives
 
 <a id="ntfs"></a>
@@ -220,8 +247,104 @@ Don't change DNS settings there (airlines often block outside DNS) and postpone 
 Elsewhere: restart the router, or set DNS to `1.1.1.1, 9.9.9.9` in the Wi-Fi connection's IPv4 settings.
 ---
 
+<!-- checkup:found:start -->
+## Also set up on this laptop (found by Checkup)
+
+Checkup found these on the laptop and added them to its profile, so **Set up this laptop** redoes them after a reinstall. Remove anything you don't want with **Review** on the My Setup tab.
+
+**Apps**
+```bash
+sudo pacman -S --needed bup cups-browsed discover kup packagekit-qt6 print-manager sddm-kcm
+```
+
+**Services**
+```bash
+sudo systemctl enable --now cups-browsed.service
+sudo systemctl enable --now lenovo-power.service
+```
+
+**Groups** (log out and back in afterwards)
+```bash
+sudo usermod -aG nopasswdlogin <your-username>
+```
+<!-- checkup:found:end -->
+
+---
+
 ## Fix log
 
 Entries below are added automatically by Checkup when a problem it found has been fixed.
 
 <!-- checkup:fix-log -->
+
+### 2026-12-03 · Lenovo i7-13620H · Secure Boot files signed
+- **Problem:** Not signed (the laptop won't boot them): /boot/EFI/BOOT/BOOTX64.EFI, /boot/cc8a099c2f084938bd8561bde2a6d2ca/limine_history/vmlinuz_sha256_c945f7e28e1824bf4fdefbdde244b007399969f18fb9971e3f7b2c90672b5b32, /boot/cc8a099c2f084938bd8561bde2a6d2ca/limine_history/vmlinuz_sha256_cfcf0f5b83c0300573dff9c91b2bf84750bbfa8eb61d8bda3e4fd2301aa0a446
+- **Fix:** Signed the unsigned boot files with sbctl
+- **More:** [Secure Boot files signed](#secure-boot)
+
+### 2026-12-03 · Lenovo i7-13620H · fastfetch greeting in fish
+- **Problem:** Fastfetch isn't set to run when a terminal opens.
+- **Fix:** Repaired the fastfetch greeting in fish
+- **More:** [fastfetch greeting in fish](#fastfetch)
+
+### 2026-12-03 · Lenovo i7-13620H · Drive health warnings, monthly scrub, and trim done once
+- **Problem:** Should be off: fstrim.timer
+- **Fix:** Drive health warnings, monthly scrub, and trim done once
+- **More:** [Drive health warnings, monthly scrub, and trim done once](#set-up-this-laptop-the-guide-s-steps)
+
+### 2026-12-03 · Lenovo i7-13620H · CachyOS login screen and desktop theme
+- **Problem:** Missing packages: cachyos-themes-sddm sddm-kcm
+- **Fix:** CachyOS login screen and desktop theme
+- **More:** [CachyOS login screen and desktop theme](#set-up-this-laptop-the-guide-s-steps)
+
+### 2026-12-03 · Lenovo i7-13620H · Transfer folder shared with Windows
+- **Problem:** There's no ~/Transfer folder for moving files into Windows
+- **Fix:** Transfer folder shared with Windows
+- **More:** [Transfer folder shared with Windows](#set-up-this-laptop-the-guide-s-steps)
+
+### 2026-12-03 · Lenovo i7-13620H · Hibernation (16 GiB swapfile, resume from it)
+- **Problem:** There's no swapfile, so the laptop can't hibernate
+- **Fix:** Hibernation (16 GiB swapfile, resume from it)
+- **More:** [Hibernation (16 GiB swapfile, resume from it)](#set-up-this-laptop-the-guide-s-steps)
+
+### 2026-12-03 · Lenovo i7-13620H · Battery stops charging early (lasts for years)
+- **Problem:** The battery charges to 100% (conservation mode is off)
+- **Fix:** Battery stops charging early (lasts for years)
+- **More:** [Battery stops charging early (lasts for years)](#set-up-this-laptop-the-guide-s-steps)
+
+### 2026-12-03 · Lenovo i7-13620H · Low-power settings at every start (lenovo-power)
+- **Problem:** Missing: lenovo-power
+- **Fix:** Low-power settings at every start (lenovo-power)
+- **More:** [Low-power settings at every start (lenovo-power)](#set-up-this-laptop-the-guide-s-steps)
+
+### 2026-12-03 · Lenovo i7-13620H · Sound follows the TV when HDMI is plugged in
+- **Problem:** Missing: hdmi-audio-follow
+- **Fix:** Sound follows the TV when HDMI is plugged in
+- **More:** [Sound follows the TV when HDMI is plugged in](#set-up-this-laptop-the-guide-s-steps)
+
+### 2026-12-03 · Lenovo i7-13620H · Bigger audio buffer for every app (no hiccups in games)
+- **Problem:** Missing: 60-min-buffer.conf
+- **Fix:** Bigger audio buffer for every app (no hiccups in games)
+- **More:** [Bigger audio buffer for every app (no hiccups in games)](#set-up-this-laptop-the-guide-s-steps)
+
+### 2026-12-03 · Lenovo i7-13620H · Kup backups
+- **Problem:** Missing packages: kup bup
+- **Fix:** Kup backups
+- **More:** [Kup backups](#set-up-this-laptop-the-guide-s-steps)
+
+### 2026-12-03 · Lenovo i7-13620H · Printing and scanning
+- **Problem:** Missing packages: cups-browsed print-manager
+- **Fix:** Printing and scanning
+- **More:** [Printing and scanning](#set-up-this-laptop-the-guide-s-steps)
+
+### 2026-12-03 · Lenovo i7-13620H · Limine re-signs itself after every snapshot (Secure Boot)
+- **Problem:** The boot splash has no checksum (Limine stops with Secure Boot on)
+- **Fix:** Limine re-signs itself after every snapshot (Secure Boot)
+- **More:** [Limine re-signs itself after every snapshot (Secure Boot)](#set-up-this-laptop-the-guide-s-steps)
+
+### 2026-12-03 · Lenovo i7-13620H · Updates with a click in Discover
+- **Problem:** Missing packages: discover packagekit-qt6
+- **Fix:** Updates with a click in Discover
+- **More:** [Updates with a click in Discover](#set-up-this-laptop-the-guide-s-steps)
+
+

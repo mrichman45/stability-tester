@@ -12,6 +12,9 @@
       "reboot",
       "kernel",
       "secure-boot",
+      "camera",
+      "webcam-page",
+      "webcam-service",
       "fastfetch",
       "docker",
       "vlc",
@@ -23,6 +26,8 @@
     "health": [
       "nvidia",
       "wifi",
+      "camera",
+      "webcam-service",
       "docker",
       "vlc",
       "fastfetch",
@@ -33,7 +38,25 @@
       "gpu": 87
     },
     "steps": "steps/lenovo-i7",
-    "kernel": "linux-cachyos-lts"
+    "kernel": "linux-cachyos-lts",
+    "extras": {
+      "groups": [
+        "nopasswdlogin"
+      ],
+      "packages": [
+        "bup",
+        "cups-browsed",
+        "discover",
+        "kup",
+        "packagekit-qt6",
+        "print-manager",
+        "sddm-kcm"
+      ],
+      "services": [
+        "cups-browsed.service",
+        "lenovo-power.service"
+      ]
+    }
   },
   "legion-i9": {
     "label": "Lenovo Legion i9",
