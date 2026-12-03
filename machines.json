@@ -229,5 +229,35 @@
       "gpu": 87
     },
     "steps": "steps/msi-gf75"
+  },
+  "hp-17": {
+    "label": "HP Laptop 17 (Celeron N4120)",
+    "guide": "guides/hp-17.md",
+    "cpu": [
+      "N4120"
+    ],
+    "product": [
+      "17-cn0"
+    ],
+    "checks": [
+      "updates",
+      "reboot",
+      "kernel",
+      "vlc",
+      "usb-automount",
+      "camera",
+      "dns"
+    ],
+    "health": [
+      "wifi",
+      "vlc",
+      "camera"
+    ],
+    "limits": {
+      "cpu": 95,
+      "gpu": 90
+    },
+    "steps": "steps/hp-17",
+    "kernel": "linux-cachyos-lts"
   }
 }

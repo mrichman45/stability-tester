@@ -14,6 +14,7 @@
 |---|---|---|
 | `lenovo-i7` | Lenovo V14 G5 IRL (83HD), Intel i7-13620H | [guides/lenovo-i7.md](guides/lenovo-i7.md) |
 | `legion-i9` | Lenovo Legion, Intel i9, NVIDIA RTX | [guides/legion-i9.md](guides/legion-i9.md) |
+| `hp-17` | HP Laptop 17-cn0xxx, Intel Celeron N4120 | [guides/hp-17.md](guides/hp-17.md) |
 | `msi-gf75` | MSI GF75 Thin 10SCXR, NVIDIA GTX 1650 | [guides/msi-gf75.md](guides/msi-gf75.md) |
 
 Laptops are recognised by their hardware. Which fixes belong to which laptop is set in

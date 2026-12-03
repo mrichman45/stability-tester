@@ -6,6 +6,7 @@ One guide per laptop. Each is complete on its own, and Checkup updates its fix l
 |---|---|
 | Lenovo V14 G5 IRL, i7-13620H | [lenovo-i7.md](lenovo-i7.md) |
 | Lenovo Legion i9 | [legion-i9.md](legion-i9.md) |
+| HP Laptop 17, Celeron N4120 | [hp-17.md](hp-17.md) |
 | MSI GF75 Thin | [msi-gf75.md](msi-gf75.md) |
 
 Personal details (usernames, hostnames, IP addresses, network shares, drive UUIDs) are written as
