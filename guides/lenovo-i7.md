@@ -56,6 +56,7 @@ Checkup still tests the ones it can and says what to do.
 | CachyOS login screen and desktop theme | 8. Extra software and the CachyOS look | automatic |
 | Hardware video on the Intel GPU (and Spectacle recording) | 10. Intel graphics and video | automatic |
 | VLC with all plugins | VLC with all plugins | automatic |
+| NTFS USB drives open even after Windows (in-use mark cleared automatically) | USB drives that won't open after Windows | automatic |
 | WinBoat, Docker and FreeRDP | 12. WinBoat: Windows apps | automatic |
 | Virtualization (KVM) is on for WinBoat | Install | you do it; Checkup checks |
 | Transfer folder shared with Windows | Moving files from a flash drive into Windows | automatic — only when pacman -Q winboat |
@@ -231,6 +232,26 @@ Tick **On Login** and **On Attach**, Apply, then **reboot** (a KDE bug hides the
 Fallback: `sudo pacman -S udisks2 udiskie` and autostart `udiskie`.
 
 The grayed-out **Disks & Cameras** item in System Settings is a category heading, not a broken setting.
+
+
+<a id="ntfs-usb-autofix"></a>
+### USB drives that won't open after Windows
+
+**Symptom:** *wrong fs type, bad option, bad superblock on /dev/sdX1* when opening an NTFS stick, and
+`sudo dmesg | tail` says `volume is dirty and "force" flag is not set`.
+**Cause:** Windows left its "in use" mark on the drive, because it was pulled out without ejecting (or
+the Windows PC shut down with Fast Startup on). Linux won't open a drive with that mark.
+**Fix:** automatic. Checkup's step *NTFS USB drives open even after Windows* installs a udev rule that
+runs `ntfsfix -d` on an NTFS **USB** drive the moment it is plugged in, only if the mark is set.
+Internal drives are never touched. By hand: `sudo ntfsfix -d /dev/sdX1` (with the `-d`; without it,
+ntfsfix *sets* the mark instead).
+This laptop auto-mounts sticks, and KDE may try to open one at the same moment the fix runs. If the
+first try still fails, click the stick in Dolphin again a second later.
+
+`journalctl -u 'ntfs-usb-autofix@*' -n 20` shows what it did. It clears the mark and fixes simple
+problems only: a stick pulled out in the middle of a copy can still have a damaged file, which needs
+`chkdsk /f` on a Windows PC. Ejecting properly (Safely Remove in Windows, the eject button in Dolphin)
+is still the real cure.
 
 ---
 
