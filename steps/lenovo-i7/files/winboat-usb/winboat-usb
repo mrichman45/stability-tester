@@ -21,6 +21,8 @@ resolve() {   # id or name fragment -> VVVV:PPPP
 
 qid() { echo "usb_${1/:/_}"; }
 
+RELEASED=""          # "<driver> <interface>" pairs undone by release_driver, for rebind_driver
+
 release_driver() {   # let the host's usb-storage/uas driver go, so QEMU gets the whole device
   local v=${1%%:*} p=${1##*:} dev iface drv
   for dev in /sys/bus/usb/devices/*; do
@@ -32,11 +34,28 @@ release_driver() {   # let the host's usb-storage/uas driver go, so QEMU gets th
       drv=$(basename "$(readlink -f "$iface/driver")")
       case "$drv" in
         usb-storage|uas)
-          echo -n "${iface##*/}" > "/sys/bus/usb/drivers/$drv/unbind" 2>/dev/null &&
-            echo "released $drv from ${iface##*/}" ;;
+          if echo -n "${iface##*/}" > "/sys/bus/usb/drivers/$drv/unbind" 2>/dev/null; then
+            RELEASED="$RELEASED$drv ${iface##*/}
+"
+            echo "released $drv from ${iface##*/}"
+          fi ;;
       esac
     done
   done
+  return 0
+}
+
+rebind_driver() {   # put back whatever release_driver took, when the attach did not happen
+  local drv iface
+  [ -n "$RELEASED" ] || return 0
+  while read -r drv iface; do
+    [ -n "${iface:-}" ] || continue
+    echo -n "$iface" > "/sys/bus/usb/drivers/$drv/bind" 2>/dev/null &&
+      echo "put $drv back on $iface"
+  done <<EOF2
+$RELEASED
+EOF2
+  RELEASED=""
   return 0
 }
 
@@ -115,7 +134,13 @@ case "$action" in
     unmount_storage "$id" || exit 1
     release_driver "$id"
     mon "device_add usb-host,bus=xhci.0,vendorid=0x${id%%:*},productid=0x${id##*:},id=$name" >/dev/null
-    is_on && echo "Moved to Windows: $id" || { echo "Couldn't attach $id."; exit 1; } ;;
+    if is_on; then
+      echo "Moved to Windows: $id"
+    else
+      echo "Couldn't attach $id."
+      rebind_driver          # don't leave the device belonging to nobody
+      exit 1
+    fi ;;
   linux)
     is_on || { echo "Already in Linux."; exit 0; }
     mon "device_del $name" >/dev/null
