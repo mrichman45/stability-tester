@@ -12,7 +12,7 @@
 
 | Profile | Laptop | Guide |
 |---|---|---|
-| `lenovo-i7` | Lenovo, Intel i7-13620H | [guides/lenovo-i7.md](guides/lenovo-i7.md) |
+| `lenovo-i7` | Lenovo V14 G5 IRL (83HD), Intel i7-13620H | [guides/lenovo-i7.md](guides/lenovo-i7.md) |
 | `legion-i9` | Lenovo Legion, Intel i9, NVIDIA RTX | [guides/legion-i9.md](guides/legion-i9.md) |
 | `msi-gf75` | MSI GF75 Thin 10SCXR, NVIDIA GTX 1650 | [guides/msi-gf75.md](guides/msi-gf75.md) |
 

@@ -486,7 +486,7 @@ def c_camera(ctx):
     if names:
         return Result(OK, f"Camera detected: {names[0]}.")
     return Result(WARN, "No camera detected.",
-                  manual="Slide the camera switch on the right side of the laptop to on. If it's on, check the BIOS (F2).")
+                  manual="Turn the camera on: slide its switch or privacy shutter open, or press the camera key if the keyboard has one. If it's on, check the camera isn't disabled in the BIOS (F2), and that it isn't handed to Windows in WinBoat.")
 
 
 def c_nordvpn(ctx):

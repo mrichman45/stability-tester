@@ -1,8 +1,8 @@
-# Lenovo i7-13620H: Linux guide
+# Lenovo V14 G5 IRL (i7-13620H): Linux guide
 
 | | |
 |---|---|
-| **Hardware** | Lenovo laptop, Intel Core i7-13620H |
+| **Hardware** | Lenovo V14 G5 IRL (machine type 83HD), Intel Core i7-13620H, Intel graphics only |
 | **System** | CachyOS, KDE Plasma 6 |
 | **Checkup profile** | `lenovo-i7` in [`machines.json`](../machines.json) |
 
@@ -245,6 +245,20 @@ Check how long a lookup takes: `time getent hosts wikipedia.org` should be well 
 On **airplane Wi-Fi** this is normal: satellite links add about half a second to every lookup.
 Don't change DNS settings there (airlines often block outside DNS) and postpone big updates until you land.
 Elsewhere: restart the router, or set DNS to `1.1.1.1, 9.9.9.9` in the Wi-Fi connection's IPv4 settings.
+---
+
+## Firmware
+
+<a id="firmware-power"></a>
+### Firmware update: "System power is too low"
+
+`fwupdmgr update` refuses to write firmware (BIOS or the Secure Boot blocklist) unless the charger is
+connected **and the battery is above 25%**. Plug in, let it charge past 25%, and run it again. Check with
+`cat /sys/class/power_supply/BAT*/capacity` (the charge) and `cat /sys/class/power_supply/A*/online`
+(`1` = charger connected). Don't use `--ignore-power` on a low battery.
+
+Lenovo publishes this model's BIOS on LVFS, so `fwupdmgr get-updates` shows BIOS updates too.
+
 ---
 
 <!-- checkup:found:start -->
