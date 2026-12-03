@@ -243,15 +243,19 @@
       "updates",
       "reboot",
       "kernel",
+      "secure-boot",
       "vlc",
       "usb-automount",
       "camera",
+      "webcam-page",
+      "webcam-service",
       "dns"
     ],
     "health": [
       "wifi",
       "vlc",
-      "camera"
+      "camera",
+      "webcam-service"
     ],
     "limits": {
       "cpu": 95,
