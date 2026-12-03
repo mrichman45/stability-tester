@@ -426,7 +426,7 @@ Checkup found these on the laptop and added them to its profile, so **Set up thi
 
 **Apps**
 ```bash
-sudo pacman -S --needed chntpw dolphin-plugins etcher-bin fcitx5 fcitx5-configtool fcitx5-gtk fcitx5-mozc fcitx5-qt fuse2 gamescope-session-cachyos github-cli gst-plugins-base gst-plugins-good guvcview handbrake intel-media-driver jdk17-openjdk lenovolegionlinux-dkms lib32-gamemode lib32-vulkan-intel libreoffice-fresh-sdk libxml2-legacy nodejs noise-suppression-for-voice npm nvme-cli nvtop obs-studio papirus-icon-theme plasma-disks powertop print-manager qogir-icon-theme rustup s-tui turbostat vivaldi vlc-gui-qt vulkan-intel wit
+sudo pacman -S --needed bup chntpw claude-desktop cups-browsed dolphin-plugins elisa espeak-ng etcher-bin extra-cmake-modules fcitx5 fcitx5-configtool fcitx5-gtk fcitx5-mozc fcitx5-qt fuse2 gamescope-session-cachyos github-cli gst-plugin-va gst-plugins-base gst-plugins-good guvcview handbrake httpdirfs intel-media-driver jdk17-openjdk komikku kup lenovolegionlinux-dkms lib32-gamemode lib32-vulkan-intel libreoffice-fresh-sdk libxml2-legacy nodejs noise-suppression-for-voice npm nvme-cli nvtop nyancat obs-studio okular papirus-icon-theme plasma-disks powertop print-manager qbittorrent qogir-icon-theme rustup s-tui sane-airscan skanpage solaar speech-dispatcher turbostat udftools vivaldi vlc-gui-qt vpl-gpu-rt vulkan-intel wit
 ```
 
 **AUR apps**
@@ -434,18 +434,25 @@ sudo pacman -S --needed chntpw dolphin-plugins etcher-bin fcitx5 fcitx5-configto
 paru -S --needed android-sdk-cmdline-tools-latest
 paru -S --needed android-studio
 paru -S --needed anydesk-bin
+paru -S --needed catgirldownloaderqt-git
 paru -S --needed cemu
 paru -S --needed cndrvcups-lb-bin
-paru -S --needed er-save-manager
 paru -S --needed galaxybudsclient-bin
+paru -S --needed kando-bin
+paru -S --needed kde-material-you-colors
 paru -S --needed lenovo-logo-changer
-paru -S --needed logiops
+paru -S --needed libsoup
 paru -S --needed makemkv-libaacs
+paru -S --needed nordvpn-gui
+paru -S --needed nyarch-customize-kde
 paru -S --needed open-wallpaper-engine
 paru -S --needed pcsx2
 paru -S --needed pear-desktop-bin
+paru -S --needed plasma-splash-nyarch
+paru -S --needed plymouth-theme-nyarch-logo
 paru -S --needed rpcs3-bin
 paru -S --needed waywallen
+paru -S --needed whatauri-git
 ```
 
 **Removed after installing**
@@ -455,6 +462,7 @@ sudo pacman -Rns alsa-tools noisetorch
 
 **Services**
 ```bash
+sudo systemctl enable --now cups-browsed.service
 sudo systemctl enable --now legion-system.service
 sudo systemctl enable --now vantaged.service
 ```
@@ -477,6 +485,170 @@ sudo usermod -aG nopasswdlogin <your-username>
 Entries below are added automatically by Checkup when a problem it found has been fixed.
 
 <!-- checkup:fix-log -->
+
+### 2026-12-04 · Lenovo Legion i9 · System up to date
+- **Problem:** 1 updates available.
+- **Fix:** Fixed outside Checkup
+- **More:** [System up to date](#reading-an-update-list)
+
+
+
+### 2026-11-25 · Lenovo Legion i9 · System up to date
+- **Problem:** 58 updates available.
+- **Fix:** Fixed outside Checkup
+- **More:** [System up to date](#reading-an-update-list)
+
+### 2026-11-25 · Lenovo Legion i9 · Secure Boot files signed
+- **Problem:** Not signed (the laptop won't boot them): /boot/EFI/Microsoft/Boot/lt-LT/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/cs-CZ/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/fr-FR/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/bootmgfw.efi, /boot/EFI/Microsoft/Boot/bootmgr.efi, /boot/EFI/Microsoft/Boot/en-GB/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/fi-FI/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/tr-TR/memtest.efi.mui, /boot/EFI/Microsoft/Boot/es-MX/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/kd_02_10df.dll, /boot/EFI/Microsoft/Boot/kd_02_1137.dll, /boot/EFI/Microsoft/Boot/sr-Latn-RS/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/de-DE/memtest.efi.mui, /boot/EFI/Microsoft/Boot/el-GR/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/hr-HR/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/ko-KR/memtest.efi.mui, /boot/EFI/Microsoft/Boot/pt-BR/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/hu-HU/memtest.efi.mui, /boot/EFI/Microsoft/Boot/lv-LV/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/sv-SE/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/tr-TR/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/lv-LV/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/zh-TW/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/cs-CZ/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/de-DE/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/hu-HU/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/bg-BG/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/en-US/memtest.efi.mui, /boot/EFI/Microsoft/Boot/fr-CA/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/sk-SK/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/sl-SI/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/zh-CN/memtest.efi.mui, /boot/EFI/Microsoft/Boot/sv-SE/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/uk-UA/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/zh-CN/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/ro-RO/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/it-IT/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/it-IT/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/ja-JP/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/en-GB/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/hr-HR/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/ko-KR/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/pt-PT/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/bg-BG/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/da-DK/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/es-MX/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/zh-TW/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/it-IT/memtest.efi.mui, /boot/EFI/Microsoft/Boot/ja-JP/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/kd_02_1af4.dll, /boot/EFI/Microsoft/Boot/pl-PL/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/hu-HU/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/qps-plocm/memtest.efi.mui, /boot/EFI/Microsoft/Boot/ru-RU/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/da-DK/memtest.efi.mui, /boot/EFI/Microsoft/Boot/fi-FI/memtest.efi.mui, /boot/EFI/Microsoft/Boot/kd_0C_8086.dll, /boot/EFI/Microsoft/Boot/zh-TW/memtest.efi.mui, /boot/EFI/Microsoft/Boot/sk-SK/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/el-GR/memtest.efi.mui, /boot/EFI/Microsoft/Boot/kd_02_15ad.dll, /boot/EFI/Microsoft/Boot/nb-NO/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/pl-PL/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/el-GR/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/es-ES/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/fi-FI/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/ja-JP/memtest.efi.mui, /boot/EFI/Microsoft/Boot/pl-PL/memtest.efi.mui, /boot/EFI/Microsoft/Boot/kd_02_8086.dll, /boot/EFI/Microsoft/Boot/lt-LT/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/es-ES/memtest.efi.mui, /boot/EFI/Microsoft/Boot/et-EE/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/fr-FR/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/kd_02_1d0f.dll, /boot/EFI/Microsoft/Boot/kdstub.dll, /boot/EFI/Microsoft/Boot/memtest.efi, /boot/EFI/Microsoft/Boot/sl-SI/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/nb-NO/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/nl-NL/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/zh-CN/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/en-US/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/pt-BR/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/SecureBootRecovery.efi, /boot/EFI/Microsoft/Boot/kd_02_1414.dll, /boot/EFI/Microsoft/Boot/nb-NO/memtest.efi.mui, /boot/EFI/Microsoft/Boot/nl-NL/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/kd_02_14e4.dll, /boot/EFI/Microsoft/Boot/kd_02_19a2.dll, /boot/EFI/Microsoft/Boot/kd_07_1415.dll, /boot/EFI/Microsoft/Boot/ro-RO/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/sr-Latn-RS/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/en-US/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/es-ES/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/cs-CZ/memtest.efi.mui, /boot/EFI/Microsoft/Boot/fr-FR/memtest.efi.mui, /boot/EFI/Microsoft/Boot/nl-NL/memtest.efi.mui, /boot/EFI/Microsoft/Boot/sv-SE/memtest.efi.mui, /boot/EFI/Microsoft/Boot/kd_02_10ec.dll, /boot/EFI/Microsoft/Boot/kd_02_15b3.dll, /boot/EFI/Microsoft/Boot/ko-KR/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/pt-BR/memtest.efi.mui, /boot/EFI/Microsoft/Boot/pt-PT/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/ru-RU/memtest.efi.mui, /boot/EFI/Microsoft/Boot/da-DK/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/fr-CA/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/pt-PT/memtest.efi.mui, /boot/EFI/Microsoft/Boot/qps-ploc/memtest.efi.mui, /boot/EFI/Microsoft/Boot/ru-RU/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/tr-TR/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/et-EE/bootmgr.efi.mui, /boot/EFI/Microsoft/Boot/kdnet_uart16550.dll, /boot/EFI/Microsoft/Boot/de-DE/bootmgfw.efi.mui, /boot/EFI/Microsoft/Boot/kd_02_1969.dll, /boot/EFI/Microsoft/Boot/uk-UA/bootmgr.efi.mui
+- **Fix:** Signed the unsigned boot files with sbctl
+- **More:** [Secure Boot files signed](#secure-boot)
+
+### 2026-11-25 · Lenovo Legion i9 · AUR packages you fixed yourself
+- **Problem:** Update available, with your fixes kept — kando-bin: the AUR updated its build script.
+- **Fix:** Fixed outside Checkup
+- **More:** [AUR packages you fixed yourself](#updates-and-packages)
+
+
+
+### 2026-11-23 · Lenovo Legion i9 · Docker running and usable
+- **Problem:** The Docker service is activating.
+- **Fix:** Fixed outside Checkup
+- **More:** [Docker running and usable](#docker)
+
+
+
+### 2026-11-23 · Lenovo Legion i9 · Docker networks stay off your home network's addresses
+- **Problem:** Missing: daemon.json
+- **Fix:** Docker networks stay off your home network's addresses
+- **More:** [Docker networks stay off your home network's addresses](#set-up-this-laptop-the-guide-s-steps)
+
+
+
+### 2026-11-23 · Lenovo Legion i9 · Blu-ray: MakeMKV and VLC
+- **Problem:** Missing: makemkv-bluray.conf
+- **Fix:** Blu-ray: MakeMKV and VLC
+- **More:** [Blu-ray: MakeMKV and VLC](#set-up-this-laptop-the-guide-s-steps)
+
+
+
+### 2026-11-23 · Lenovo Legion i9 · Bigger NVIDIA shader cache
+- **Problem:** NVIDIA's shader cache is at its small default
+- **Fix:** Bigger NVIDIA shader cache
+- **More:** [Bigger NVIDIA shader cache](#set-up-this-laptop-the-guide-s-steps)
+
+
+
+### 2026-11-23 · Lenovo Legion i9 · USB headsets start with their analog mic
+- **Problem:** Your 51-usb-headset-analog-mic.conf is different from the guide's; it's left as it is.
+- **Fix:** Saved this laptop's 51-usb-headset-analog-mic.conf to the repo
+- **More:** [USB headsets start with their analog mic](#set-up-this-laptop-the-guide-s-steps)
+
+
+
+### 2026-11-23 · Lenovo Legion i9 · Printing and scanning
+- **Problem:** Missing packages: cups-browsed sane-airscan skanpage
+- **Fix:** Printing and scanning
+- **More:** [Printing and scanning](#set-up-this-laptop-the-guide-s-steps)
+
+
+
+### 2026-11-23 · Lenovo Legion i9 · legiond: fan presets on, its CPU and GPU control off
+- **Problem:** Done, and this laptop has settings the repo doesn't: /etc/legion_linux/balanced-ac.yaml, /etc/legion_linux/balanced-battery.yaml, /etc/legion_linux/balanced-performance-ac.yaml, /etc/legion_linux/balanced-performance-battery.yaml ….
+- **Fix:** Saved legiond: fan presets on, its cpu and gpu control off settings to the repo
+- **More:** [legiond: fan presets on, its CPU and GPU control off](#set-up-this-laptop-the-guide-s-steps)
+
+
+
+### 2026-11-23 · Lenovo Legion i9 · Kup backups
+- **Problem:** Missing packages: kup bup
+- **Fix:** Kup backups
+- **More:** [Kup backups](#set-up-this-laptop-the-guide-s-steps)
+
+
+
+### 2026-11-23 · Lenovo Legion i9 · Speakers never go to sleep (no silence after Bluetooth)
+- **Problem:** Missing: 51-no-suspend.conf
+- **Fix:** Speakers never go to sleep (no silence after Bluetooth)
+- **More:** [Speakers never go to sleep (no silence after Bluetooth)](#set-up-this-laptop-the-guide-s-steps)
+
+
+
+### 2026-11-23 · Lenovo Legion i9 · Drive health warnings, monthly scrub, and trim done once
+- **Problem:** Unused theme still installed: cachyos-emerald-kde-theme-git
+- **Fix:** Drive health warnings, monthly scrub, and trim done once
+- **More:** [Drive health warnings, monthly scrub, and trim done once](#set-up-this-laptop-the-guide-s-steps)
+
+
+
+### 2026-11-23 · Lenovo Legion i9 · Base packages the later sections rely on
+- **Problem:** Not switched on: power-profiles-daemon
+- **Fix:** Fixed outside Checkup
+- **More:** [Base packages the later sections rely on](#set-up-this-laptop-the-guide-s-steps)
+
+### 2026-11-23 · Lenovo Legion i9 · First-boot checks: multilib, firewall, snapshots, fish
+- **Problem:** Your shell isn't fish
+- **Fix:** Fixed outside Checkup
+- **More:** [First-boot checks: multilib, firewall, snapshots, fish](#set-up-this-laptop-the-guide-s-steps)
+
+### 2026-11-23 · Lenovo Legion i9 · RTX HDMI audio switch (lets the RTX power down)
+- **Problem:** Missing: rtx-hdmi-audio
+- **Fix:** Fixed outside Checkup
+- **More:** [RTX HDMI audio switch (lets the RTX power down)](#set-up-this-laptop-the-guide-s-steps)
+
+### 2026-11-23 · Lenovo Legion i9 · intel-run (pins an app to the Intel GPU)
+- **Problem:** Your intel-run is different from the guide's; it's left as it is.
+- **Fix:** Fixed outside Checkup
+- **More:** [intel-run (pins an app to the Intel GPU)](#set-up-this-laptop-the-guide-s-steps)
+
+### 2026-11-23 · Lenovo Legion i9 · Built-in mic: fan noise removed
+- **Problem:** Your 99-noise-cancel.conf is different from the guide's; it's left as it is.
+- **Fix:** Fixed outside Checkup
+- **More:** [Built-in mic: fan noise removed](#set-up-this-laptop-the-guide-s-steps)
+
+### 2026-11-23 · Lenovo Legion i9 · Dock mic: keyboard and fan noise removed
+- **Problem:** Your 98-dock-mic.conf is different from the guide's; it's left as it is.
+- **Fix:** Fixed outside Checkup
+- **More:** [Dock mic: keyboard and fan noise removed](#set-up-this-laptop-the-guide-s-steps)
+
+### 2026-11-23 · Lenovo Legion i9 · WinBoat with working USB passthrough
+- **Problem:** Missing: winboat-usb
+- **Fix:** Fixed outside Checkup
+- **More:** [WinBoat with working USB passthrough](#set-up-this-laptop-the-guide-s-steps)
+
+
+
+### 2026-11-23 · Lenovo Legion i9 · Gaming stack: Steam, Heroic, Lutris, MangoHud, proton-cachyos, GE-Proton
+- **Problem:** Missing packages: proton-ge-custom-bin
+- **Fix:** Fixed outside Checkup
+- **More:** [Gaming stack: Steam, Heroic, Lutris, MangoHud, proton-cachyos, GE-Proton](#set-up-this-laptop-the-guide-s-steps)
+
+### 2026-11-23 · Lenovo Legion i9 · Hibernation (32 GiB swapfile, resume from it)
+- **Problem:** Sleep-then-hibernate has no delay set
+- **Fix:** Fixed outside Checkup
+- **More:** [Hibernation (32 GiB swapfile, resume from it)](#set-up-this-laptop-the-guide-s-steps)
+
+
+
+### 2026-11-23 · Lenovo Legion i9 · System up to date
+- **Problem:** 1 updates available.
+- **Fix:** Fixed outside Checkup
+- **More:** [System up to date](#reading-an-update-list)
+
+
+
+### 2026-11-23 · Lenovo Legion i9 · Legion services (power, audio, GPU)
+- **Problem:** Edited on this laptop since the repo copy: legion-system, legion-power, legion-session. Save them to the repo so a reinstall gets these versions.
+- **Fix:** Saved this laptop's Legion services to the repo
+- **More:** [Legion services (power, audio, GPU)](#legion-services)
+
+
+
+### 2026-11-23 · Lenovo Legion i9 · Apps and settings found on this laptop
+- **Problem:** AUR apps not installed: er-save-manager.
+- **Fix:** Fixed outside Checkup
+- **More:** [Apps and settings found on this laptop](#also-set-up-on-this-laptop-found-by-checkup)
+
+
 
 ### 2026-11-23 · Lenovo Legion i9 · System up to date
 - **Problem:** Couldn't reach the package servers to check for updates.
