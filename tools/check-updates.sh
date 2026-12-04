@@ -124,6 +124,17 @@ done
 echo "  er-save-manager: not checked yet (its GitHub repo address is needed)"
 
 echo
+echo "== Elden Ring Save Manager (AppImage from its GitHub releases) =="
+ERSM="$HOME/.local/bin/er-save-manager-update"
+if [ -x "$ERSM" ]; then
+  # --check only reports; with --build the updater downloads and installs the newest AppImage.
+  # Its own rollback copy is kept, and it doesn't need sudo.
+  if [ "$BUILD" = 1 ]; then "$ERSM" || echo "  update failed"; else "$ERSM" --check || echo "  check failed"; fi
+else
+  echo "  not installed (updater missing at $ERSM)"
+fi
+
+echo
 if [ "$BUILD" = 1 ]; then
   echo "Next: sudo pacman -Syu (or paru -Syu) to install the rebuilt packages."
 else
