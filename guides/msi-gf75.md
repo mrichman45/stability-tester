@@ -238,6 +238,17 @@ Before buying, check the game on [ProtonDB](https://www.protondb.com) and the
 [GamingOnLinux anti-cheat list](https://www.gamingonlinux.com/anticheat).
 The GTX 1650 is an entry-level card: check a game's minimum requirements too.
 
+<a id="mangohud"></a>
+### Showing frame rate and temperatures in a game (MangoHud)
+
+MangoHud draws a small overlay in the game with frame rate, CPU and GPU temperatures, and power use.
+
+1. Install it: `sudo pacman -S mangohud lib32-mangohud`
+2. In Steam, right-click the game → **Properties** → **Launch Options**, and enter: `mangohud %command%`
+3. Show or hide the overlay with **Right Shift + F12**. This key works the same whether game mode is on or off.
+
+The overlay doesn't change the game's frame cap, so it's safe to leave on while you test.
+
 ---
 
 ## Drives
