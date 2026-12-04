@@ -245,7 +245,7 @@ MangoHud draws a small overlay in the game with frame rate, CPU and GPU temperat
 
 1. Install it: `sudo pacman -S mangohud lib32-mangohud`
 2. In Steam, right-click the game → **Properties** → **Launch Options**, and enter: `mangohud %command%`
-3. Show or hide the overlay with **Right Shift + F12**. This key works the same whether game mode is on or off.
+3. Show or hide the overlay with **Right Shift + F12**. This key works the same whether game mode is on or off. It's listed in the MangoHud entry of [HyprKWin's keybinding glossary](https://github.com/mrichman45/hyprkwin), the single glossary for this project's keys.
 
 The overlay doesn't change the game's frame cap, so it's safe to leave on while you test.
 
