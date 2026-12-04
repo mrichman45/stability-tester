@@ -5,14 +5,17 @@
 #   ./check-updates.sh --build   also rebuild out-of-date local packages into a local pacman repo
 #
 # Installing is left to `paru -Syu` afterwards, so this script never runs sudo.
-# One-time setup for --build: add this to /etc/pacman.conf above the [core] section:
+# One-time setup for --build (the repo lives in /srv because pacman's download user cannot read
+# a home folder that is closed to others):
+#   sudo mkdir -p /srv/nyarch-local && sudo chown "$USER" /srv/nyarch-local
+# and add this to /etc/pacman.conf above the first [section] header:
 #   [nyarch-local]
 #   SigLevel = Optional TrustAll
-#   Server = file:///home/YOUR_USER/.local/share/nyarch-local
+#   Server = file:///srv/nyarch-local
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-REPO="${NYARCH_REPO:-$HOME/.local/share/nyarch-local}"
+REPO="${NYARCH_REPO:-/srv/nyarch-local}"
 BUILD=0
 [ "${1:-}" = "--build" ] && BUILD=1
 
@@ -37,6 +40,9 @@ build_local() {   # build_local NAME DIR
   mkdir -p "$REPO"
   cp "$work"/"$name"-*.pkg.tar.* "$REPO"/
   repo-add -q "$REPO/nyarch-local.db.tar.zst" "$REPO/$name"-*.pkg.tar.*
+  # pacman reads nyarch-local.db and nyarch-local.files, which must link to the .tar.zst files
+  ln -sf nyarch-local.db.tar.zst "$REPO/nyarch-local.db"
+  ln -sf nyarch-local.files.tar.zst "$REPO/nyarch-local.files"
   rm -rf "$work"
   echo "   built into $REPO"
 }
