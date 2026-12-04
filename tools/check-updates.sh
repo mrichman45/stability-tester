@@ -26,9 +26,25 @@ LOCAL=(
   "plymouth-theme-nyarch-logo|$ROOT/alternatives/nyarch-kde/plymouth"
 )
 
-# Packages from your GitHub repos, "name|folder of a local clone". Add them here once their
-# folders are known; until then the script says they aren't checked.
-GITHUB=()
+# Packages built from GitHub: "name|folder of the PKGBUILD|upstream URL|kind"
+#   kind=version: the PKGBUILD's pkgver-pkgrel is compared with the installed version.
+#                 The folder is a clone that the script creates and pulls itself.
+#   kind=git:     a -git package; it is out of date when the upstream has a new commit
+#                 since the last build (recorded in $REPO/.NAME.commit).
+SRC="$HOME/.local/src"
+GITHUB=(
+  "kcm-webcam|$SRC/kcm-webcam|https://github.com/mrichman45/kcm-webcam|version"
+  "catgirldownloaderqt-git|$ROOT/alternatives/nyarch-kde/catgirl-downloader|https://github.com/NyarchLinux/CatgirlDownloaderQT|git"
+)
+
+ensure_clone() {   # ensure_clone URL DIR : clone once, then fast-forward
+  if [ -d "$2/.git" ]; then
+    git -C "$2" pull -q --ff-only
+  else
+    mkdir -p "$(dirname "$2")"
+    git clone -q "$1" "$2"
+  fi
+}
 
 installed_ver() { pacman -Q "$1" 2>/dev/null | awk '{print $2}' || true; }
 
@@ -73,15 +89,35 @@ fi
 
 echo
 echo "== GitHub packages =="
-if [ "${#GITHUB[@]}" -eq 0 ]; then
-  echo "  not checked yet: catgirldownloaderqt-git, er-save-manager, kcm-webcam (their folders aren't configured)"
-fi
-for entry in "${GITHUB[@]+"${GITHUB[@]}"}"; do
-  name="${entry%%|*}"
-  dir="${entry#*|}"
-  upstream="$(git -C "$dir" ls-remote origin HEAD | cut -f1)"
-  echo "  $name: upstream HEAD ${upstream:0:7} (compare with the installed build by hand for -git packages)"
+for entry in "${GITHUB[@]}"; do
+  IFS='|' read -r name dir url kind <<< "$entry"
+  have="$(installed_ver "$name")"
+  if [ "$kind" = version ]; then
+    ensure_clone "$url" "$dir"
+    want="$(bash -c "cd '$dir' && source ./PKGBUILD && echo \"\$pkgver-\$pkgrel\"")"
+    if [ -z "$have" ]; then
+      echo "  $name: not installed (repo says $want)"
+    elif [ "$have" = "$want" ]; then
+      echo "  $name: up to date ($have)"
+    else
+      echo "  $name: OUT OF DATE  installed $have, repo $want"
+      [ "$BUILD" = 1 ] && build_local "$name" "$dir"
+    fi
+  else
+    upstream="$(git ls-remote "$url" HEAD | cut -f1)"
+    recorded="$(cat "$REPO/.$name.commit" 2>/dev/null || true)"
+    if [ "$upstream" = "$recorded" ]; then
+      echo "  $name: up to date (upstream ${upstream:0:7}, installed ${have:-none})"
+    else
+      echo "  $name: OUT OF DATE  upstream ${upstream:0:7}, last built ${recorded:+${recorded:0:7}}${recorded:-none}"
+      if [ "$BUILD" = 1 ]; then
+        build_local "$name" "$dir"
+        echo "$upstream" > "$REPO/.$name.commit"
+      fi
+    fi
+  fi
 done
+echo "  er-save-manager: not checked yet (its GitHub repo address is needed)"
 
 echo
 if [ "$BUILD" = 1 ]; then
