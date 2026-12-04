@@ -12,7 +12,8 @@
 #   [nyarch-local]
 #   SigLevel = Optional TrustAll
 #   Server = file:///srv/nyarch-local
-set -euo pipefail
+# No -e: one failed build reports its error and the rest of the run still happens.
+set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 REPO="${NYARCH_REPO:-/srv/nyarch-local}"
@@ -52,7 +53,11 @@ build_local() {   # build_local NAME DIR
   local name="$1" dir="$2" work
   work="$(mktemp -d)"
   cp -r "$dir"/. "$work"/
-  (cd "$work" && makepkg -f --noconfirm)
+  if ! (cd "$work" && makepkg -f --noconfirm); then
+    echo "   build failed for $name (see the error above; install any missing build tools, then run again)"
+    rm -rf "$work"
+    return 1
+  fi
   mkdir -p "$REPO"
   cp "$work"/"$name"-*.pkg.tar.* "$REPO"/
   repo-add -q "$REPO/nyarch-local.db.tar.zst" "$REPO/$name"-*.pkg.tar.*
@@ -110,8 +115,7 @@ for entry in "${GITHUB[@]}"; do
       echo "  $name: up to date (upstream ${upstream:0:7}, installed ${have:-none})"
     else
       echo "  $name: OUT OF DATE  upstream ${upstream:0:7}, last built ${recorded:+${recorded:0:7}}${recorded:-none}"
-      if [ "$BUILD" = 1 ]; then
-        build_local "$name" "$dir"
+      if [ "$BUILD" = 1 ] && build_local "$name" "$dir"; then
         echo "$upstream" > "$REPO/.$name.commit"
       fi
     fi
