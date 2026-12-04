@@ -163,6 +163,20 @@ packages come off with `sudo pacman -R <name>`. Details for every piece are in
 [`alternatives/nyarch-kde/README.md`](../alternatives/nyarch-kde/README.md).
 
 ---
+
+## Optional: HyprKWin (Hyprland-style tiling on KDE)
+
+HyprKWin brings Hyprland's window management to KDE Plasma 6. It needs only KDE Plasma 6 and python3.
+
+1. **Get the code** (once): `git clone https://github.com/mrichman45/hyprkwin ~/hyprkwin-src`
+2. **Update it, then install:** `cd ~/hyprkwin-src`, then `git pull`, then `./install.sh`. Run `git pull` before every install so you get the latest version. `./install.sh --off` installs with Hyprland mode off.
+3. **Log out and back in.**
+4. **Check the keys:** press Super+Shift+G for the keybinding glossary.
+
+To remove it, run `./uninstall.sh` in the same folder. Use `hyprkwin off` to turn Hyprland mode off without removing it.
+
+---
+
 ## Updates and packages
 
 <a id="reading-an-update-list"></a>
