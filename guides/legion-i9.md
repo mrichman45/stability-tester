@@ -503,7 +503,7 @@ Checkup found these on the laptop and added them to its profile, so **Set up thi
 
 **Apps**
 ```bash
-sudo pacman -S --needed bup chntpw claude-desktop cups-browsed dolphin-plugins elisa espeak-ng etcher-bin extra-cmake-modules fcitx5 fcitx5-configtool fcitx5-gtk fcitx5-mozc fcitx5-qt fuse2 gamescope-session-cachyos github-cli gst-plugin-va gst-plugins-base gst-plugins-good guvcview handbrake httpdirfs intel-media-driver jdk17-openjdk komikku kup lenovolegionlinux-dkms lib32-gamemode lib32-vulkan-intel libreoffice-fresh-sdk libxml2-legacy nodejs noise-suppression-for-voice npm nvme-cli nvtop nyancat obs-studio okular papirus-icon-theme plasma-disks powertop print-manager qbittorrent qogir-icon-theme rustup s-tui sane-airscan skanpage solaar speech-dispatcher turbostat udftools vivaldi vlc-gui-qt vpl-gpu-rt vulkan-intel wit
+sudo pacman -S --needed bup catgirldownloaderqt-git chntpw claude-desktop cups-browsed dolphin-plugins elisa espeak-ng etcher-bin extra-cmake-modules fcitx5 fcitx5-configtool fcitx5-gtk fcitx5-mozc fcitx5-qt fuse2 gamescope-session-cachyos github-cli gst-plugin-va gst-plugins-base gst-plugins-good guvcview handbrake httpdirfs intel-media-driver jdk17-openjdk komikku kup lenovolegionlinux-dkms lib32-gamemode lib32-vulkan-intel libreoffice-fresh-sdk libxml2-legacy nodejs noise-suppression-for-voice npm nvme-cli nvtop nyancat obs-studio okular papirus-icon-theme plasma-disks plasma-splash-nyarch powertop print-manager python-build python-installer qbittorrent qogir-icon-theme rustup s-tui sane-airscan skanpage solaar speech-dispatcher turbostat udftools vivaldi vlc-gui-qt vpl-gpu-rt vulkan-intel wit
 ```
 
 **AUR apps**
@@ -532,6 +532,11 @@ paru -S --needed waywallen
 paru -S --needed whatauri-git
 ```
 
+**Flatpak apps**
+```bash
+flatpak install -y flathub org.vinegarhq.Sober
+```
+
 **Removed after installing**
 ```bash
 sudo pacman -Rns alsa-tools noisetorch
@@ -541,6 +546,7 @@ sudo pacman -Rns alsa-tools noisetorch
 ```bash
 sudo systemctl enable --now cups-browsed.service
 sudo systemctl enable --now legion-system.service
+sudo systemctl enable --now rtx-hdmi-auto.service
 sudo systemctl enable --now vantaged.service
 ```
 
@@ -562,6 +568,13 @@ sudo usermod -aG nopasswdlogin <your-username>
 Entries below are added automatically by Checkup when a problem it found has been fixed.
 
 <!-- checkup:fix-log -->
+
+### 2026-12-04 · Lenovo Legion i9 · Japanese typing (Fcitx 5 + Mozc)
+- **Problem:** Done, and this laptop has settings the repo doesn't: ~/.config/fcitx5/profile.
+- **Fix:** Saved japanese typing (fcitx 5 + mozc) settings to the repo
+- **More:** [Japanese typing (Fcitx 5 + Mozc)](#set-up-this-laptop-the-guide-s-steps)
+
+
 
 ### 2026-12-04 · Lenovo Legion i9 · System up to date
 - **Problem:** 1 updates available.
