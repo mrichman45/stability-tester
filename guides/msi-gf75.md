@@ -46,6 +46,7 @@ Checkup found gets fixed, it adds an entry to the [Fix log](#fix-log) at the bot
 
 ---
 
+<a id="set-up-this-laptop-the-guide-s-steps"></a>
 ## Set up this laptop: the guide's steps
 
 Every setup section of the full guide is a step in `steps/msi-gf75/`: a test that says whether it's done,

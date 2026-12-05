@@ -36,6 +36,7 @@ Checkup found gets fixed, it adds an entry to the [Fix log](#fix-log) at the bot
    **Reapply fixes** puts back anything an update broke.
 
 ---
+<a id="set-up-this-laptop-the-guide-s-steps"></a>
 ## Set up this laptop: the guide's steps
 
 Every setup section of the full guide is a step in `steps/lenovo-i7/`: a test that says whether it's done,
@@ -266,6 +267,35 @@ Check how long a lookup takes: `time getent hosts wikipedia.org` should be well 
 On **airplane Wi-Fi** this is normal: satellite links add about half a second to every lookup.
 Don't change DNS settings there (airlines often block outside DNS) and postpone big updates until you land.
 Elsewhere: restart the router, or set DNS to `1.1.1.1, 9.9.9.9` in the Wi-Fi connection's IPv4 settings.
+
+---
+
+<a id="secure-boot"></a>
+## Secure Boot
+
+Set up in section 15 with Checkup's three Secure Boot steps: your own keys enrolled **alongside**
+Microsoft's, and only Limine's own program (`/boot/EFI/BOOT/BOOTX64.EFI`) signed. Limine checks every
+kernel against fingerprints stored in its signed settings, so kernels never need signing. After a
+kernel or Limine update nothing needs doing: sbctl re-signs Limine and `limine-update` records the new
+kernel's fingerprint. `sudo sbctl verify` should show Limine as ✓ signed.
+
+`sbctl verify` also marks other files as not signed. Leave these alone (Checkup ignores them):
+- **Kernels and snapshot kernels** under `/boot` (outside `/boot/EFI`). Signing changes the file, so its
+  fingerprint no longer matches and Limine stops with a checksum error. Never run `sbctl-batch-sign`.
+- **Windows' files** under `/boot/EFI/Microsoft/`. They're signed by Microsoft, which the laptop trusts.
+
+An older version of Checkup signed two snapshot kernels on this laptop (Fix log, 2026-12-03). Take
+them off sbctl's list so it doesn't keep re-signing them:
+```bash
+sudo sbctl list-files | grep limine_history                                   # see what's listed
+sudo sbctl list-files | grep limine_history | xargs -r -n1 sudo sbctl remove-file
+```
+Starting from those two boot snapshots may now stop with a checksum error; the normal boot entry isn't
+affected, and the snapshots are replaced as new ones are taken.
+
+If it won't start after turning Secure Boot on: turn it off in the BIOS again, boot, and run
+`sudo sbctl verify` and Checkup.
+
 ---
 
 ## Firmware

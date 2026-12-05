@@ -189,7 +189,7 @@ def c_kernel(ctx):
         script = [f"sudo pacman -S --needed {want} {want}-headers" + (f" {want}-nvidia-open" if nvidia else "")]
         return Result(FAIL, f"{want} isn't installed (installed: {', '.join(have) or 'none'}).",
                       Fix(f"Installed {want}", script,
-                          after="Run 'sudo sbctl verify' and sign anything marked ✗, reboot into it, then run Checkup "
+                          after="Run Checkup again before rebooting (it signs whatever Secure Boot needs), reboot into it, then run Checkup "
                                 "again to remove the other kernels."))
     missing = [p for p in ([f"{want}-headers"] + ([f"{want}-nvidia-open"] if nvidia else [])) if not pkg_version(p)]
     if nvidia and pkg_version(f"{want}-nvidia"):
@@ -268,14 +268,17 @@ def c_secure_boot(ctx):
     # Windows' boot files are signed by Microsoft, and boot because the keys were enrolled with
     # --microsoft. Signing them with your own key isn't needed, and Windows updates replace them anyway.
     windows = [p for p in unsigned if p.lower().startswith("/boot/efi/microsoft/")]
-    unsigned = [p for p in unsigned if p not in windows]
+    # Kernels and other files under /boot outside /boot/EFI are checked by Limine against the
+    # fingerprints in its signed config. Signing them changes them, so Limine refuses to boot them.
+    limine = [p for p in unsigned if p.startswith("/boot/") and not p.lower().startswith("/boot/efi/")]
+    unsigned = [p for p in unsigned if p not in windows and p not in limine]
     if unsigned:
         return Result(FAIL, "Not signed (the laptop won't boot them): " + ", ".join(unsigned), Fix(
             "Signed the unsigned boot files with sbctl",
             [f"sudo sbctl sign -s {shell_quote(p)}" for p in unsigned] + ["sudo sbctl verify"]))
-    if windows:
-        return Result(OK, "Secure Boot is on and every Linux boot file is signed "
-                          "(Windows' own boot files are signed by Microsoft).")
+    if windows or limine:
+        return Result(OK, "Secure Boot is on and every boot program is signed "
+                          "(Windows' files are signed by Microsoft; Limine checks kernels by fingerprint).")
     return Result(OK, "Secure Boot is on and every boot file is signed.")
 
 
