@@ -112,7 +112,7 @@ The kernel this laptop should use is set by `"kernel"` in `machines.json`; chang
 **If a newer kernel is ever needed** (a new game or device that needs it), switch safely:
 ```bash
 sudo pacman -S linux-cachyos linux-cachyos-headers linux-cachyos-nvidia-open
-sudo sbctl verify                       # sign anything marked ✗ with: sudo sbctl sign -s <file>
+sudo sbctl verify                       # Limine (/boot/EFI/BOOT/BOOTX64.EFI) must be ✓; see Secure Boot below
 # reboot, choose the new kernel, check `uname -r` and run Checkup's profile test, then:
 sudo pacman -Rns linux-cachyos-lts linux-cachyos-lts-headers linux-cachyos-lts-nvidia-open
 ```
@@ -126,20 +126,25 @@ journalctl -b -p err --no-pager | grep -iE 'firmware|driver|not supported|failed
 <a id="secure-boot"></a>
 ### Secure Boot after a kernel or bootloader update
 
-sbctl re-signs the kernel automatically. Before rebooting after an update that includes the kernel
-(`linux-cachyos-lts`) **or the bootloader** (`limine`), check:
+Only Limine's own program (`/boot/EFI/BOOT/BOOTX64.EFI`) is signed with your key. Limine then checks
+every kernel against fingerprints stored in its signed settings, so kernels don't need signing
+(Checkup's step *Limine re-signs itself after every snapshot* sets this up). After an update that
+includes the kernel (`linux-cachyos-lts`) **or the bootloader** (`limine`), sbctl re-signs Limine and
+`limine-update` records the new kernel's fingerprint. To check before rebooting:
 ```bash
-sudo sbctl verify                      # every file should be ✓ signed
-sudo sbctl sign -s /path/from/the/list # only if something shows ✗
+sudo sbctl verify                      # /boot/EFI/BOOT/BOOTX64.EFI should be ✓ signed
 ```
 The NVIDIA driver doesn't need signing in this setup.
 
-**Leave Windows' files alone.** `sbctl verify` also lists everything under `/boot/EFI/Microsoft/` as not
-signed, because it only looks for *your* key. Those files are signed by Microsoft, and Windows boots
-because the keys were enrolled with `--microsoft`. Don't sign them: it isn't needed, Windows updates
-replace them anyway, and changing Windows' boot files can make BitLocker ask for its recovery key.
-Checkup ignores them. If they were signed before (the Fix log shows this happened on 2026-11-21 and
-2026-11-25), take them off sbctl's list so it stops re-signing them after every update:
+`sbctl verify` also marks other files as not signed. Leave these alone (Checkup ignores them):
+- **Kernels and snapshot kernels** under `/boot` (outside `/boot/EFI`). Signing changes the file, so its
+  fingerprint no longer matches and Limine stops with a checksum error. Never run `sbctl-batch-sign`.
+- **Windows' files** under `/boot/EFI/Microsoft/`. They're signed by Microsoft, and Windows boots because
+  the keys were enrolled with `--microsoft`. Windows updates replace them anyway, and changing them can
+  make BitLocker ask for its recovery key.
+
+An older version of Checkup signed Windows' files on this laptop (Fix log, 2026-11-21 and 2026-11-25).
+Take them off sbctl's list so it stops re-signing them after every update:
 ```bash
 sudo sbctl list-files | grep -i '^/boot/EFI/Microsoft/'                       # see what's listed
 sudo sbctl list-files | grep -i '^/boot/EFI/Microsoft/' | xargs -r -n1 sudo sbctl remove-file
