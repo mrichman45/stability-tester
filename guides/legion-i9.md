@@ -134,6 +134,17 @@ sudo sbctl sign -s /path/from/the/list # only if something shows ✗
 ```
 The NVIDIA driver doesn't need signing in this setup.
 
+**Leave Windows' files alone.** `sbctl verify` also lists everything under `/boot/EFI/Microsoft/` as not
+signed, because it only looks for *your* key. Those files are signed by Microsoft, and Windows boots
+because the keys were enrolled with `--microsoft`. Don't sign them: it isn't needed, Windows updates
+replace them anyway, and changing Windows' boot files can make BitLocker ask for its recovery key.
+Checkup ignores them. If they were signed before (the Fix log shows this happened on 2026-11-21 and
+2026-11-25), take them off sbctl's list so it stops re-signing them after every update:
+```bash
+sudo sbctl list-files | grep -i '^/boot/EFI/Microsoft/'                       # see what's listed
+sudo sbctl list-files | grep -i '^/boot/EFI/Microsoft/' | xargs -r -n1 sudo sbctl remove-file
+```
+
 <a id="shelly-remove"></a>
 ### Removing Shelly: "breaks dependency required by shelly-flatpak-backend"
 
@@ -164,6 +175,18 @@ when the AUR or the app's author has something newer.
 
 If Alacritty ever breaks: **Ctrl+Alt+F3** gives a text login, and `sudo pacman -S konsole` brings Konsole back.
 
+<a id="fastfetch"></a>
+### Show fastfetch (with the CachyOS logo) in every terminal
+
+CachyOS uses the **fish** shell. In `~/.config/fish/config.fish`:
+```fish
+function fish_greeting
+    fastfetch --logo cachyos
+end
+```
+The bash version (`if [ ... ]; then ... fi`) doesn't work in fish. If the greeting is missing, check that
+your login shell is fish: `getent passwd $USER | cut -d: -f7` (change it with `chsh -s /usr/bin/fish`).
+
 ---
 
 ## Sound
@@ -185,12 +208,13 @@ systemctl --user enable --now tas2781-fix.service
 Then restart.
 
 - Speakers silent again: `systemctl --user restart tas2781-fix.service`
-- Check it ran: `systemctl status tas2781-fix.service` should say **active (exited)**.
-- Remove: `/usr/local/bin/tas2781-fix --uninstall`
+- Check it ran: `systemctl --user status tas2781-fix.service` should say **active (exited)**.
+- Remove: `sudo /usr/local/bin/tas2781-fix --uninstall`
 - A future kernel may fix the amplifier by itself; the fix is harmless either way.
 
 ---
 
+<a id="set-up-this-laptop-the-guide-s-steps"></a>
 ## Set up this laptop: the guide's steps
 
 Every setup section of the full Legion guide is a step in `steps/legion-i9/`: a test that says whether
@@ -256,6 +280,7 @@ WinBoat, and Bottles (Flatpak only). Checkup still tests the ones it can and say
 | Secure Boot is on | 17. Secure Boot (do this last) | you do it; Checkup checks |
 | Windows is in the boot menu | Install step 8. Windows in the boot menu (when reinstalling) | you do it; Checkup checks — only when [ -n "$WINDOWS_UUID" ] |
 
+<a id="legion-services"></a>
 ## Custom Legion services (power, audio, GPU)
 
 These are the services written for this laptop. The files live in `tools/legion/` in this repo, with
@@ -267,10 +292,10 @@ the *Legion services* check reports anything missing, switched off or edited sin
 |---|---|---|
 | `legion-system` + `legion-system.service` | `/usr/local/bin`, `/etc/systemd/system` | Root service: wakes the RTX, sets CPU speed caps and fans per Fn+Q mode, keeps power-profiles-daemon in step, runs nvidia-powerd only on the charger, then calls legion-power |
 | `legion-power` | `/usr/local/bin` | Battery vs charger tuning; stops GPU-polling user services (nvstats) on battery |
-| `10-modprobe.conf`, `legion.conf` | `legion-system.service.d/`, `/etc/modules-load.d/` | Loads the `legion_laptop` module at boot and before legion-system |
+| `legion-system-10-modprobe.conf`, `legion-modules.conf` | `/etc/systemd/system/legion-system.service.d/10-modprobe.conf`, `/etc/modules-load.d/legion.conf` | Loads the `legion_laptop` module at boot and before legion-system |
 | `legion-session` + `legion-session.service` | `~/.local/bin`, `~/.config/systemd/user` | Per-login: headset switching (Bluetooth, USB dock, HDMI), call mode, speaker wake, weekly update reminder, repairs its own audio configs |
 | `gpu-run`, `game-gpu`, `steam-gpu`, `gpu-app` | `~/.local/bin` | Start an app on the RTX on the charger, Intel on battery (`gpu-run --which` shows which) |
-| `steam-power-watch.service`, `gpu-app-auto.path/.service` | `~/.config/systemd/user` | Re-route Steam and newly installed games when power or the app menu changes |
+| `steam-power-watch` + `steam-power-watch.service`, `gpu-app-auto.path/.service` | `~/.local/bin`, `~/.config/systemd/user` | Re-route Steam and newly installed games when power or the app menu changes |
 | `ntfs-autofix.sh` | `/usr/local/sbin` | Repairs a dirty NTFS data drive at boot so it still mounts (`--install` sets up its boot service) |
 
 Also needed: `legiond` and `legiond-onresume` from LenovoLegionLinux on, `legiond-cpuset.timer` off,
@@ -284,6 +309,9 @@ systemctl --user status legion-session      # active (running)
 journalctl -t legion-system -n 5
 journalctl -t legion-session -n 5
 ```
+
+To check Checkup's results by hand, `bash ~/.local/src/stability-tester/tools/legion-report > ~/legion-report.txt`
+collects the facts behind each step without changing anything (your username is replaced with `<you>`).
 
 ## Camera
 
@@ -311,10 +339,15 @@ If the page disappears after a big KDE update, run `makepkg -sif` in `~/.local/s
 <a id="hybrid-gpu"></a>
 ### Which graphics card a game uses (GPU mode: Auto)
 
-The Intel graphics drives the screen, and the NVIDIA card wakes up when a program asks for it.
-- **Most Steam games (through Proton) pick the NVIDIA card by themselves.**
-- Some programs (older OpenGL games, launchers, emulators) stay on the Intel graphics. Start those with
-  `prime-run`: in Steam, right-click the game → **Properties** → **Launch Options**: `prime-run %command%`
+The Intel graphics drives the screen. The [custom services](#legion-services) decide when the RTX is used:
+**on the charger, games go to the RTX; on battery, everything stays on Intel** (so the RTX can power down).
+- **Steam** always starts through `steam-gpu`, so Proton and other Vulkan games follow that rule by
+  themselves. `steam-power-watch` restarts Steam when you plug the charger in or out.
+- **Heroic, Eden and newly installed games** are routed the same way (`game-gpu`, `gpu-app`).
+- Anything else (an older OpenGL game, a launcher): start it with `gpu-run <program>`, or in Steam set
+  **Properties** → **Launch Options** to `gpu-run %command%`.
+- `gpu-run --which` says which GPU it would use right now. To keep everything on Intel even on the
+  charger: `echo intel > ~/.config/gpu-mode` (`echo auto > ~/.config/gpu-mode` to go back).
 
 To check while a game is running: `nvidia-smi`. If the game is listed under **Processes**, it's on the NVIDIA card.
 Lenovo's automatic GPU switching relies partly on its Windows software; on Linux, Auto behaves like Hybrid.
@@ -367,6 +400,24 @@ er-save-manager-update
 **The Convergence mod** keeps its own save file, separate from normal characters, and updates through its
 own downloader. Before updating it: back up the Convergence save, and check the mod supports the current
 Elden Ring version (its Discord or Nexus page). Never open modded saves in the unmodded game.
+
+---
+
+## Docker
+
+<a id="docker"></a>
+### Docker daemon not running / user not in docker group
+
+**Fix** (Checkup's **Docker running and usable** check does this):
+```bash
+sudo pacman -S docker
+sudo systemctl enable --now docker.service
+sudo usermod -aG docker <your-username>
+```
+Then **log out and back in** (or reboot). Test with `docker run hello-world`.
+"The Docker service is activating" right after boot just means it hasn't finished starting; wait a few seconds.
+The step *Docker networks stay off your home network's addresses* keeps Docker's own networks from
+clashing with your home network, so containers can still reach `<router-or-dns-ip>` and `<network-share>`.
 
 ---
 
@@ -437,6 +488,7 @@ nordvpn connect
 running, or you aren't in the `nordvpn` group yet: run `sudo groupadd -f nordvpn`, then the `usermod` line above,
 and restart. Checkup doesn't check NordVPN.
 VPNs often don't work on airplane Wi-Fi.
+
 ---
 
 <!-- checkup:found:start -->

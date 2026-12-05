@@ -265,10 +265,17 @@ def c_secure_boot(ctx):
             path = line.split("✗")[-1].strip().split(" is not signed")[0].strip()
             if path.startswith("/"):
                 unsigned.append(path)
+    # Windows' boot files are signed by Microsoft, and boot because the keys were enrolled with
+    # --microsoft. Signing them with your own key isn't needed, and Windows updates replace them anyway.
+    windows = [p for p in unsigned if p.lower().startswith("/boot/efi/microsoft/")]
+    unsigned = [p for p in unsigned if p not in windows]
     if unsigned:
         return Result(FAIL, "Not signed (the laptop won't boot them): " + ", ".join(unsigned), Fix(
             "Signed the unsigned boot files with sbctl",
             [f"sudo sbctl sign -s {shell_quote(p)}" for p in unsigned] + ["sudo sbctl verify"]))
+    if windows:
+        return Result(OK, "Secure Boot is on and every Linux boot file is signed "
+                          "(Windows' own boot files are signed by Microsoft).")
     return Result(OK, "Secure Boot is on and every boot file is signed.")
 
 
