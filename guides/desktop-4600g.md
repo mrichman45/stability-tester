@@ -60,6 +60,8 @@ lists anything that has to be done by hand (the computer's name, LibreOffice's s
 Checkup is a Qt app and runs fine on Cinnamon.
 
 <a id="kernel"></a>
+#### The LTS kernel
+
 Then switch to the LTS kernel, like the laptops: Checkup's *Kernel* check installs
 `linux-cachyos-lts` and, once you have rebooted into it, removes the other kernel. LTS changes less
 often, which is what a computer like this needs.
@@ -202,7 +204,6 @@ gsettings set org.cinnamon.desktop.media-handling automount-open true
 Always eject before unplugging (the eject arrow beside the drive in Nemo's sidebar).
 
 <a id="ntfs"></a>
-<a id="ntfs-usb-autofix"></a>
 ### USB drives that won't open after Windows
 
 **Symptom:** *wrong fs type, bad option, bad superblock on /dev/sdX1* when opening an NTFS stick or
