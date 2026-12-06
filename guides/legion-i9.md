@@ -273,7 +273,6 @@ WinBoat, and Bottles (Flatpak only). Checkup still tests the ones it can and say
 | Bigger NVIDIA shader cache | 6. Gaming | automatic |
 | Games capped at 60 FPS (Shift+F1: 144, then no cap) | Frame rate cap | automatic |
 | The Convergence: Seamless Co-op or Solo picker | Step 7: Choose Seamless Co-op or Solo each launch | optional (unticked) — only when [ -d ~/Games/ConvergenceER ] |
-| Docker networks stay off your home network's addresses | 8. Docker, and reaching your home network from containers | automatic — only when pacman -Q docker |
 | WinBoat with working USB passthrough | 9. WinBoat: Windows apps, with your shares | optional (unticked) |
 | legion-integrity (is the system intact?) | Integrity check | automatic |
 | pacman checks for free space before updating | Config files pacman left as .pacnew | automatic |
@@ -413,7 +412,9 @@ Elden Ring version (its Discord or Nexus page). Never open modded saves in the u
 <a id="docker"></a>
 ### Docker daemon not running / user not in docker group
 
-**Fix** (Checkup's **Docker running and usable** check does this):
+Docker carries the Windows share used for work (File-Dump), so **Checkup leaves Docker alone on this
+laptop**: since 2026-12-05 it neither checks it nor changes its settings, and *Set up this laptop* and
+*Reapply fixes* never restart it. If Docker itself ever stops working, the fix by hand:
 ```bash
 sudo pacman -S docker
 sudo systemctl enable --now docker.service
@@ -421,8 +422,11 @@ sudo usermod -aG docker <your-username>
 ```
 Then **log out and back in** (or reboot). Test with `docker run hello-world`.
 "The Docker service is activating" right after boot just means it hasn't finished starting; wait a few seconds.
-The step *Docker networks stay off your home network's addresses* keeps Docker's own networks from
-clashing with your home network, so containers can still reach `<router-or-dns-ip>` and `<network-share>`.
+Docker's network settings are left as they are. An older Checkup step wrote
+`/etc/docker/daemon.json` (Docker's own networks on `172.17.0.0/16` and `172.18.0.0/16`, away from the
+home network) and a firewall route from containers to the home network; both stay in place, and only
+you change them now. If the work share ever stops reaching the network, check those two first:
+`cat /etc/docker/daemon.json` and `sudo ufw status | grep 172.16`.
 
 ---
 
