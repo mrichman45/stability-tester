@@ -86,7 +86,6 @@
       "webcam-page",
       "webcam-service",
       "er-save-manager",
-      "docker",
       "dns"
     ],
     "health": [

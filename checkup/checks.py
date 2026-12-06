@@ -356,8 +356,8 @@ def c_fastfetch(ctx):
 
 def c_docker(ctx):
     installed = pkg_version("docker")
-    if not installed and not ctx.expects("docker"):
-        return None
+    if not ctx.expects("docker"):
+        return None   # only where the profile asks for it: the Legion's Docker is left alone (work share)
     script, problems, after = [], [], ""
     if not installed:
         problems.append("Docker isn't installed")
