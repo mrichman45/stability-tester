@@ -272,5 +272,31 @@
     },
     "steps": "steps/hp-17",
     "kernel": "linux-cachyos-lts"
+  },
+  "desktop-4600g": {
+    "label": "Custom desktop (Ryzen 5 4600G)",
+    "guide": "guides/desktop-4600g.md",
+    "cpu": [
+      "4600G"
+    ],
+    "product": [
+      "A520I AC"
+    ],
+    "checks": [
+      "updates",
+      "reboot",
+      "kernel",
+      "secure-boot",
+      "ntfsprogs",
+      "usb-automount",
+      "dns"
+    ],
+    "health": [],
+    "limits": {
+      "cpu": 90,
+      "gpu": 90
+    },
+    "steps": "steps/desktop-4600g",
+    "kernel": "linux-cachyos-lts"
   }
 }
