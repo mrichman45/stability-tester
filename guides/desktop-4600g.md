@@ -94,6 +94,7 @@ password prompt; steps already done are skipped. Optional steps start unticked;
 | Limine re-signs itself after every snapshot (Secure Boot) | Secure Boot (do this last) | automatic — only when pacman -Q sbctl |
 | Secure Boot is on | Secure Boot (do this last) | you do it; Checkup checks |
 | Update notifier near the clock (Cachy-Update) | Updates with Cachy-Update | automatic |
+| Update Computer icon on the desktop | Updates with Cachy-Update | automatic — once Cachy-Update is installed |
 
 Checkup also checks, outside the steps, that name lookups are quick ([Network](#network)).
 
@@ -161,6 +162,16 @@ enabled** does the same). If the icon doesn't appear after logging in, a known C
 ```bash
 systemctl --user enable --now arch-update-tray.service
 ```
+**Update Computer icon.** Checkup's step also puts an **Update Computer** icon on the desktop that
+runs `cachy-update` in a terminal, the same update as the clock icon:
+```bash
+set d (xdg-user-dir DESKTOP)
+printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Update Computer' 'Comment=Install updates (a restore point is saved first)' 'Exec=cachy-update' 'Icon=system-software-update' 'Terminal=true' 'Categories=System;' > $d/update-computer.desktop
+chmod +x $d/update-computer.desktop
+gio set $d/update-computer.desktop metadata::trusted true
+```
+If Cinnamon says **Untrusted application launcher** the first time, click **Trust and Launch**.
+
 `pacman -Qm` should print nothing (everything comes from the official repositories). Don't run
 Cachy-Update and `sudo pacman -Syu` at the same time.
 
@@ -296,7 +307,8 @@ again, and Secure Boot may need the [Secure Boot section](#secure-boot-do-this-l
 **Updating (about once a week).** When the CachyOS update icon near the clock shows updates
 waiting, or once a week anyway:
 
-1. Click the update icon. A window opens with a list of updates.
+1. Click the update icon near the clock, or double-click **Update Computer** on the desktop. A window
+   opens with a list of updates.
 2. When it asks, press **Enter** to go ahead, then type your password (nothing shows while you type;
    that's normal) and press **Enter**.
 3. Wait until it says it's done, then press **Enter** to close the window. If it says to restart,

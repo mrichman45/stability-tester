@@ -52,7 +52,7 @@ def record(cfg, machine, results, fixed_by=None):
 
 def cmd_setup(args, cfg):
     machine = pick_machine(cfg)
-    print(f"Checking {machine.label}" + (f" (recognised by {machine.detected_by})" if machine.detected_by else "") + "...\n")
+    print(f"Checking {machine.display}" + (f" (recognised by {machine.detected_by})" if machine.detected_by else "") + "...\n")
     if machine.id != "unknown":
         found = discover.scan(machine, machine.extras, cfg.get("ignored_findings", {}).get(machine.id, []))
         if found:
@@ -167,7 +167,7 @@ def cmd_stability(args, cfg):
     opts.do_ram, opts.do_disk = not args.skip_ram, not args.skip_disk
     opts.do_health = not args.skip_health
     if machine.id != "unknown" and opts.do_health:
-        print(f"Recognised {machine.label}: its profile is tested after the stress tests.")
+        print(f"Recognised {machine.display}: its profile is tested after the stress tests.")
 
     last = {"t": None}
 
@@ -234,8 +234,21 @@ def cmd_machine(args, cfg):
             return 1
         cfg["machine"] = "" if args.set == "auto" else args.set
         guide.save_config(cfg)
+    if args.name is not None:
+        m = detect(cfg.get("machine", ""))
+        if m.id == "unknown":
+            print("This computer has no profile yet; choose one first with --set.")
+            return 1
+        names = dict(cfg.get("names") or {})
+        if args.name.strip():
+            names[m.id] = args.name.strip()
+        else:
+            names.pop(m.id, None)
+        cfg["names"] = names
+        guide.save_config(cfg)
     m = detect(cfg.get("machine", ""))
-    print(f"{m.label}  [{m.id}]" + (f"  recognised by {m.detected_by}" if m.detected_by else ""))
+    print(f"{m.display}  [{m.id}]" + (f"  ({m.label})" if m.name else "")
+          + (f"  recognised by {m.detected_by}" if m.detected_by else ""))
     print(f"CPU: {m.cpu}\nModel: {m.product}\nChecks: {', '.join(m.checks)}")
     return 0
 
@@ -261,6 +274,7 @@ def main(argv=None):
     sub.add_parser("review", help="review what the scan added to this laptop's guide and profile")
     m = sub.add_parser("machine", help="show or set which laptop this is")
     m.add_argument("--set", metavar="ID", help="laptop id from machines.json, or 'auto'")
+    m.add_argument("--name", metavar="NAME", help="your own name for this computer, kept only on it ('' to go back to the profile's name)")
     args = ap.parse_args(argv)
     cfg = guide.load_config()
     if args.cmd in ("setup", "apply"):

@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QDialogButtonBo
 from . import discover, guide, runner
 from .root import RootSession
 from .checks import FAIL, INFO, OK, SKIP, WARN, Context, run_checks
-from .machine import detect, profiles
+from .machine import detect, nicknames, profiles
 from .stability import StabilityOptions, StabilityRun
 
 STATUS = {OK: ("✔", "#2e9d4f"), WARN: ("⚠", "#d08a00"), FAIL: ("✖", "#d33f3f"),
@@ -242,6 +242,9 @@ class SetupTab(QWidget):
         self.machine_label = QLabel()
         change = QPushButton("Change laptop…")
         change.clicked.connect(self.change_machine)
+        self.btn_rename = QPushButton(QIcon.fromTheme("edit-rename"), "Rename…")
+        self.btn_rename.setToolTip("Give this computer your own name in Checkup. It's kept only on this computer, never in the repo.")
+        self.btn_rename.clicked.connect(self.rename_machine)
         self.btn_check = QPushButton(QIcon.fromTheme("view-refresh"), "Check again")
         self.btn_check.clicked.connect(self.run_checks)
         self.btn_setup = QPushButton(QIcon.fromTheme("run-build"), "Set up this laptop")
@@ -255,6 +258,7 @@ class SetupTab(QWidget):
         self.btn_setup.setFont(f)
         top.addWidget(self.machine_label)
         top.addWidget(change)
+        top.addWidget(self.btn_rename)
         top.addStretch()
         top.addWidget(self.btn_review)
         top.addWidget(self.btn_check)
@@ -299,12 +303,38 @@ class SetupTab(QWidget):
     def update_machine_label(self):
         m = self.win.machine
         how = f" <span style='color:gray'>(recognised by {html_escape(m.detected_by)})</span>" if m.detected_by else ""
-        self.machine_label.setText(f"<b>{html_escape(m.label)}</b>{how}")
+        sub = f" <span style='color:gray'>· {html_escape(m.label)}</span>" if m.name else ""
+        self.machine_label.setText(f"<b>{html_escape(m.display)}</b>{sub}{how}")
+        if hasattr(self, "btn_rename"):
+            self.btn_rename.setEnabled(m.id not in ("unknown", ""))
+
+    def rename_machine(self):
+        m = self.win.machine
+        if m.id in ("unknown", ""):
+            return
+        text, ok = QInputDialog.getText(self, "Rename this computer",
+                                        f"Your name for this computer (profile: {m.label}).\n"
+                                        "Kept only on this computer. Leave empty to use the profile's name.",
+                                        text=m.name)
+        if not ok:
+            return
+        names = dict(self.win.cfg.get("names") or {})
+        if text.strip():
+            names[m.id] = text.strip()
+        else:
+            names.pop(m.id, None)
+        self.win.cfg["names"] = names
+        guide.save_config(self.win.cfg)
+        self.win.machine = detect(self.win.cfg.get("machine", ""))
+        self.update_machine_label()
+        self.win.stability_tab.refresh_laptop()
 
     def change_machine(self):
         profs = profiles()
         ids = list(profs)
-        labels = [profs[i]["label"] for i in ids] + ["Detect automatically", "None of these (general checks only)"]
+        nick = nicknames()
+        labels = [f"{nick[i]} — {profs[i]['label']}" if i in nick else profs[i]["label"] for i in ids] \
+            + ["Detect automatically", "None of these (general checks only)"]
         current = ids.index(self.win.machine.id) if self.win.machine.id in ids else len(ids)
         choice, ok = QInputDialog.getItem(self, "Which laptop is this?",
                                           "Checkup applies the guide's fixes for this laptop:", labels, current, False)
@@ -485,10 +515,10 @@ class SetupTab(QWidget):
             if manual:
                 self.show_manual_reminders()
             return
-        dlg = ChooseFixesDialog(self, self.win.machine.label, todo, manual)
+        dlg = ChooseFixesDialog(self, self.win.machine.display, todo, manual)
         if dlg.exec() and dlg.chosen():
             self.remind_manual = True
-            self.apply(dlg.chosen(), f"Setting up {self.win.machine.label}")
+            self.apply(dlg.chosen(), f"Setting up {self.win.machine.display}")
 
     def apply(self, chosen, title):
         plan = runner.build_plan(chosen)
@@ -613,7 +643,7 @@ class StabilityTab(QWidget):
     def refresh_laptop(self):
         m = self.win.machine
         known = m.id != "unknown"
-        short = m.label.split(" (")[0] if known else ""
+        short = (m.name or m.label.split(" (")[0]) if known else ""
         self.health_cb.setText(f"Test {short} profile" if known else "")
         self.health_cb.setToolTip("Checks that every fix in this laptop's profile still works after updates: "
                                   + ", ".join(dict.fromkeys(m.health + m.checks)) if known else "")
@@ -701,7 +731,7 @@ class StabilityTab(QWidget):
     def reapply(self):
         if self.run and self.run.needs_reapply():
             self.win.tabs.setCurrentWidget(self.win.setup_tab)
-            self.win.setup_tab.apply(self.run.needs_reapply(), f"Reapplying fixes on {self.win.machine.label}")
+            self.win.setup_tab.apply(self.run.needs_reapply(), f"Reapplying fixes on {self.win.machine.display}")
 
     def open_report(self):
         if self.run and self.run.report_path:
