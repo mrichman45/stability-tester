@@ -288,7 +288,6 @@
       "kernel",
       "secure-boot",
       "ntfsprogs",
-      "usb-automount",
       "dns"
     ],
     "health": [],
