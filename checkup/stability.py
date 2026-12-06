@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import sensors
+from .awake import KeepAwake
 from .checks import FAIL, OK, SKIP, WARN
 from .root import RootSession
 from .util import HOME, which
@@ -81,6 +82,7 @@ class StabilityRun:
         self._proc = None
         self._nvidia = sensors.has_nvidia()
         self._sampling = False
+        self._awake = KeepAwake()
         self.report_path = None
 
     # ---------- plumbing ----------
@@ -302,6 +304,10 @@ class StabilityRun:
         workdir.mkdir(parents=True, exist_ok=True)
         if sensors.on_battery():
             self._note("Running on battery: plug in for a meaningful result.")
+        if self._awake.start():
+            self._note("Sleep and screen locking are paused until the test finishes.")
+        else:
+            self._note("Couldn't pause sleep: set the screen to stay on before leaving the test.")
         self._sampling = True
         threading.Thread(target=self._sampler, daemon=True).start()
         try:
@@ -315,6 +321,7 @@ class StabilityRun:
                 self._health()
         finally:
             self._sampling = False
+            self._awake.stop()
             self.stage = "done"
         self.report_path = self._write_report()
         return self.results
