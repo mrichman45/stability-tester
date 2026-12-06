@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .discover import merged_extras
-from .util import HOME, read, repo_dir
+from .util import read, repo_dir
 
 PACKAGED = Path("/usr/share/checkup/machines.json")
 REPO = Path(__file__).resolve().parent.parent / "machines.json"
@@ -25,7 +25,7 @@ class Machine:
     extras: dict = field(default_factory=dict)   # things found on the laptop by the scan (discover.py)
     kernel: str = ""                             # the one kernel package this laptop should have
     steps: str = ""                              # folder of this laptop's guide steps, e.g. steps/legion-i9
-    name: str = ""                               # your own name for it, kept only on this computer
+    name: str = ""                               # your own name for it ("name" in machines.json, shared via GitHub)
 
     @property
     def display(self):
@@ -42,17 +42,28 @@ def profiles():
     return {}
 
 
-CONFIG_FILE = HOME / ".config/checkup/config.json"
-
-
 def nicknames():
-    """Your own names for profiles ({id: name}). Stored only on this computer, never in the repo,
-    so a name like "Mindy's laptop" doesn't end up on GitHub (fix log entries keep the profile label)."""
-    try:
-        names = json.loads(CONFIG_FILE.read_text()).get("names", {})
-        return {k: str(v) for k, v in names.items() if str(v).strip()}
-    except (OSError, ValueError, AttributeError):
-        return {}
+    """Your own names for profiles ({id: name}), from "name" in machines.json. They're part of the repo,
+    so Sync with GitHub shares them with every computer. Fix log entries keep the profile label."""
+    return {k: str(p["name"]).strip() for k, p in profiles().items() if str(p.get("name", "")).strip()}
+
+
+def set_name(mid, name):
+    """Save your name for a profile in the repo clone's machines.json ("" removes it). Returns the file."""
+    path = repo_dir() / "machines.json"
+    if not path.exists():
+        raise FileNotFoundError(f"{path} not found: names are saved in the stability-tester clone.")
+    raw = path.read_text()
+    data = json.loads(raw)
+    if mid not in data:
+        raise KeyError(f"No profile '{mid}' in machines.json.")
+    name = name.strip()
+    if name:
+        data[mid]["name"] = name
+    else:
+        data[mid].pop("name", None)
+    path.write_text(json.dumps(data, indent=2) + ("\n" if raw.endswith("\n") else ""))
+    return path
 
 
 def cpu_model():

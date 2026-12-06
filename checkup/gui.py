@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (QApplication, QCheckBox, QDialog, QDialogButtonBo
 from . import discover, guide, runner
 from .root import RootSession
 from .checks import FAIL, INFO, OK, SKIP, WARN, Context, run_checks
-from .machine import detect, nicknames, profiles
+from .machine import detect, nicknames, profiles, set_name
 from .stability import StabilityOptions, StabilityRun
 
 STATUS = {OK: ("✔", "#2e9d4f"), WARN: ("⚠", "#d08a00"), FAIL: ("✖", "#d33f3f"),
@@ -243,7 +243,7 @@ class SetupTab(QWidget):
         change = QPushButton("Change laptop…")
         change.clicked.connect(self.change_machine)
         self.btn_rename = QPushButton(QIcon.fromTheme("edit-rename"), "Rename…")
-        self.btn_rename.setToolTip("Give this computer your own name in Checkup. It's kept only on this computer, never in the repo.")
+        self.btn_rename.setToolTip("Give this computer your own name in Checkup. It's saved in the repo, so Sync with GitHub shares it with every computer.")
         self.btn_rename.clicked.connect(self.rename_machine)
         self.btn_check = QPushButton(QIcon.fromTheme("view-refresh"), "Check again")
         self.btn_check.clicked.connect(self.run_checks)
@@ -314,17 +314,16 @@ class SetupTab(QWidget):
             return
         text, ok = QInputDialog.getText(self, "Rename this computer",
                                         f"Your name for this computer (profile: {m.label}).\n"
-                                        "Kept only on this computer. Leave empty to use the profile's name.",
+                                        "Saved in the repo: press Sync with GitHub to share it with every computer.\n"
+                                        "Leave empty to use the profile's name.",
                                         text=m.name)
         if not ok:
             return
-        names = dict(self.win.cfg.get("names") or {})
-        if text.strip():
-            names[m.id] = text.strip()
-        else:
-            names.pop(m.id, None)
-        self.win.cfg["names"] = names
-        guide.save_config(self.win.cfg)
+        try:
+            set_name(m.id, text)
+        except (OSError, KeyError, ValueError) as e:
+            QMessageBox.warning(self, "Couldn't rename", str(e))
+            return
         self.win.machine = detect(self.win.cfg.get("machine", ""))
         self.update_machine_label()
         self.win.stability_tab.refresh_laptop()

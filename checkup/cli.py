@@ -239,13 +239,13 @@ def cmd_machine(args, cfg):
         if m.id == "unknown":
             print("This computer has no profile yet; choose one first with --set.")
             return 1
-        names = dict(cfg.get("names") or {})
-        if args.name.strip():
-            names[m.id] = args.name.strip()
-        else:
-            names.pop(m.id, None)
-        cfg["names"] = names
-        guide.save_config(cfg)
+        from .machine import set_name
+        try:
+            path = set_name(m.id, args.name)
+        except (OSError, KeyError, ValueError) as e:
+            print(e)
+            return 1
+        print(f"Saved in {path}. Share it with: checkup-cli guide --sync")
     m = detect(cfg.get("machine", ""))
     print(f"{m.display}  [{m.id}]" + (f"  ({m.label})" if m.name else "")
           + (f"  recognised by {m.detected_by}" if m.detected_by else ""))
@@ -274,7 +274,7 @@ def main(argv=None):
     sub.add_parser("review", help="review what the scan added to this laptop's guide and profile")
     m = sub.add_parser("machine", help="show or set which laptop this is")
     m.add_argument("--set", metavar="ID", help="laptop id from machines.json, or 'auto'")
-    m.add_argument("--name", metavar="NAME", help="your own name for this computer, kept only on it ('' to go back to the profile's name)")
+    m.add_argument("--name", metavar="NAME", help="your own name for this computer, saved in machines.json and shared by guide --sync ('' to go back to the profile's name)")
     args = ap.parse_args(argv)
     cfg = guide.load_config()
     if args.cmd in ("setup", "apply"):

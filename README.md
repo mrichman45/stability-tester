@@ -62,7 +62,7 @@ checkup-cli apply            # apply every fix from the guide (one confirmation)
 checkup-cli stability --quick
 checkup-cli guide --sync     # commit and push the guide's fix log
 checkup-cli machine --set legion-i9   # if the laptop isn't recognised
-checkup-cli machine --name "Mindy's laptop"   # your own name for this computer (kept only on it)
+checkup-cli machine --name "Mindy's laptop"   # your own name for this computer (saved in machines.json; guide --sync shares it)
 ```
 
 ## How fixes are applied
@@ -89,7 +89,9 @@ anything you don't want, and it won't be added again. **Sync with GitHub** share
 
 The guides and profiles contain no names, IP addresses, network shares, drive UUIDs or other personal
 details; they use placeholders like `<your-username>`. Things Checkup learns on a laptop (which profile it is,
-the Windows partition, and your own name for it from **Rename…**) are stored only on that laptop, in `~/.config/checkup/`.
-Fix log entries use the profile's label, never your own name.
+the Windows partition) are stored only on that laptop, in `~/.config/checkup/`.
+The one exception is a name you give a computer with **Rename…**: it's saved as `"name"` in
+`machines.json` and **Sync with GitHub** shares it with every computer, so it is public like the rest of the repo.
+Fix log entries use the profile's label, not that name.
 
 License: GPL-2.0-or-later.
