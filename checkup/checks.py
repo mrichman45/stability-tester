@@ -105,7 +105,7 @@ def c_reboot(ctx):
     kernel = os.uname().release
     if not Path(f"/usr/lib/modules/{kernel}").exists():
         return Result(WARN, f"A kernel update was installed, but you're still running {kernel}.",
-                      manual="Reboot to start the new kernel (and NVIDIA driver).")
+                      manual="Reboot to start the new kernel" + (" (and NVIDIA driver)." if pkg_version("nvidia-utils") else "."))
     return Result(OK, f"Running the installed kernel ({kernel}).")
 
 
@@ -121,7 +121,9 @@ def c_updates(ctx):
                       manual="Check the internet connection, or run 'sudo cachyos-rate-mirrors'.")
     n = len([l for l in out.splitlines() if l.strip()])
     kernel = any(l.startswith(("linux", "nvidia")) for l in out.splitlines())
-    return Result(WARN, f"{n} updates available" + (" (including the kernel or NVIDIA driver)." if kernel else "."),
+    what = "the NVIDIA driver" if not any(l.startswith("linux") for l in out.splitlines()) else (
+        "the kernel and NVIDIA driver" if any(l.startswith("nvidia") for l in out.splitlines()) else "the kernel")
+    return Result(WARN, f"{n} updates available" + (f" (including {what})." if kernel else "."),
                   Fix("Updated the system", ["sudo pacman -Syu"], after="Reboot afterwards." if kernel else ""))
 
 
@@ -840,7 +842,7 @@ CHECKS = [
     Check("updates", "System up to date", "reading-an-update-list", c_updates),
     Check("nvidia", "NVIDIA driver versions match", "nvidia-mismatch", c_nvidia),
     Check("reboot", "Kernel update finished (rebooted)", "reading-an-update-list", c_reboot),
-    Check("kernel", "One kernel, with its NVIDIA module", "kernel", c_kernel),
+    Check("kernel", "Only the right kernel installed", "kernel", c_kernel),
     Check("secure-boot", "Secure Boot files signed", "secure-boot", c_secure_boot),
     Check("terminal", "Alacritty is the default terminal", "konsole", c_default_terminal),
     Check("konsole", "Konsole stays removed", "konsole", c_konsole, preference=True),

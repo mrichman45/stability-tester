@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Hardware** | Custom mini-ITX desktop: Gigabyte A520I AC, AMD Ryzen 5 4600G (6 cores, 12 threads) with Radeon (Vega 7) graphics and no separate graphics card, 16 GB DDR4-3200 (2 × 8 GB), 1 TB Samsung 990 PRO NVMe, Realtek gigabit Ethernet, Realtek RTL8821CE Wi-Fi and Bluetooth |
-| **System** | CachyOS, KDE Plasma 6 |
+| **System** | CachyOS, Cinnamon desktop |
 | **Checkup profile** | `desktop-4600g` in [`machines.json`](../machines.json) |
 
 This computer uses the **fish** shell (the CachyOS default).
@@ -17,7 +17,8 @@ Checkup found gets fixed, it adds an entry to the [Fix log](#fix-log) at the bot
 > `<router-or-dns-ip>` an IP address on your network. Use your own values when you copy a command.
 
 **What to expect.** A simple everyday computer for someone who isn't technical: Firefox, LibreOffice,
-USB sticks, and updates with a click. Everything in it is AMD or Realtek and works on Linux without
+USB sticks, and updates from an icon near the clock. It runs **Cinnamon**, not KDE: it looks and
+behaves like Windows, with fewer settings to get lost in. Everything in it is AMD or Realtek and works on Linux without
 drivers. There's no NVIDIA card, so none of the laptops' GPU switching applies, and no WinBoat. It is
 set up to be dull and reliable: the LTS kernel, official packages only, and a restore point before
 every update. [For the person using this computer](#for-the-person-using-this-computer) is the page
@@ -38,12 +39,12 @@ written for him.
 
 ### 2. Install CachyOS
 
-1. Choose **KDE Plasma** and the **Limine** boot loader (the defaults).
+1. Choose **Cinnamon** as the desktop, and the **Limine** boot loader (the default).
 2. Partitioning: **Erase disk** on the 931.5 GB `nvme0n1` (not the USB stick), file system **Btrfs**
    (the default): it gives automatic restore points before every update.
 3. Swap: **no swap partition**. CachyOS uses compressed memory (zram) instead.
 4. User: a lowercase username, and tick **Use the same password for the administrator account**: it's
-   the password Discover asks for when updating.
+   the password updates ask for.
 
 ### 3. First boot and checks
 
@@ -56,13 +57,16 @@ cd ~/.local/src/stability-tester && makepkg -si
 Open **Checkup** from the app menu, go to **My Setup**, and press **Set up this laptop**. It
 recognises the computer by its processor, asks for your password once, applies every step below, then
 lists anything that has to be done by hand (the computer's name, LibreOffice's save format, rebooting).
+Checkup is a Qt app and runs fine on Cinnamon.
 
 <a id="kernel"></a>
+#### The LTS kernel
+
 Then switch to the LTS kernel, like the laptops: Checkup's *Kernel* check installs
 `linux-cachyos-lts` and, once you have rebooted into it, removes the other kernel. LTS changes less
 often, which is what a computer like this needs.
 
-**Keep it stable:** install only from the official repositories (Discover or `pacman`), no AUR, no
+**Keep it stable:** install only from the official repositories (`pacman` or Cachy-Update), no AUR, no
 `[cachyos-testing]`, nothing ending in `-git`, and leave `scx_loader` off.
 
 ---
@@ -79,19 +83,19 @@ password prompt; steps already done are skipped. Optional steps start unticked;
 | NTFS tools and update snapshots | 3. First boot and checks | automatic |
 | First-boot checks: firewall, snapshots, fish | 3. First boot and checks | automatic |
 | The computer has its own name | 3. First boot and checks | you do it; Checkup checks |
-| Drive health warnings, monthly scrub, and trim done once | 3. First boot and checks | automatic |
+| Drive health tools, monthly scrub, and trim done once | 3. First boot and checks | automatic |
 | Hardware video on the Radeon graphics (check tool) | 4. Graphics and video | automatic |
 | Firefox and LibreOffice, with English spell check | 5. Firefox and LibreOffice | automatic |
 | LibreOffice saves in Word and Excel format | 5. Firefox and LibreOffice | you do it; Checkup checks — once LibreOffice has been opened |
 | NTFS USB drives open even after Windows (in-use mark cleared automatically) | USB drives that won't open after Windows | automatic |
+| USB drives open by themselves (Cinnamon) | Auto-mount USB drives | automatic — only on Cinnamon |
 | Wi-Fi stays connected (RTL8821CE power saving off) | Wi-Fi drops or freezes the computer | optional (unticked) — only on this Wi-Fi card |
-| Kup backups | Backups of your files | automatic |
+| Backups app (Deja Dup) | Backups of your files | automatic |
 | Limine re-signs itself after every snapshot (Secure Boot) | Secure Boot (do this last) | automatic — only when pacman -Q sbctl |
 | Secure Boot is on | Secure Boot (do this last) | you do it; Checkup checks |
-| Updates with a click in Discover | Updates with Discover | automatic |
+| Update notifier near the clock (Cachy-Update) | Updates with Cachy-Update | automatic |
 
-Checkup also checks, outside the steps, that USB drives auto-mount ([Drives](#drives)) and that name
-lookups are quick ([Network](#network)).
+Checkup also checks, outside the steps, that name lookups are quick ([Network](#network)).
 
 ---
 ## 4. Graphics and video
@@ -110,14 +114,15 @@ wrong one, pick the output from the speaker icon near the clock; it's remembered
 `libreoffice-still` is the conservative edition (`libreoffice-fresh` is also accepted). `hunspell-en_us`
 gives it American English spell check.
 
-- **Default browser:** System Settings → **Default Applications** → Web browser: **Firefox**.
-- **Pin to the taskbar:** right-click **Firefox**, **LibreOffice Writer** and **LibreOffice Calc** in the
-  app menu → **Pin to Task Manager**.
+- **Default browser:** System Settings → **Preferred Applications** → Web: **Firefox**.
+- **Pin to the panel:** right-click **Firefox**, **LibreOffice Writer** and **LibreOffice Calc** in the
+  menu → **Add to panel**. **Add to desktop** puts an icon on the desktop too, which suits someone
+  coming from Windows.
 - **Save in Word and Excel format**, so files open for people on Windows and no format question pops
   up: in Writer, **Tools → Options → Load/Save → General**, **Always save as** **Word 2007-365** for
   Text document, then **Excel 2007-365** for Spreadsheet, and untick **Warn when not saving in ODF or
   default format**. Checkup checks this once LibreOffice has been opened.
-- **Bigger text** if wanted: System Settings → **Display & Monitor** → **Scale** (125% is a good start).
+- **Bigger text** if wanted: System Settings → **Fonts** → **Text scaling factor** (1.2 is a good start).
 
 ---
 ## Updates and packages
@@ -126,7 +131,7 @@ gives it American English spell check.
 ### Reading an update list
 
 - **Kernel** (`linux-cachyos-*`) packages in the list mean **reboot afterwards**.
-- Always update with `sudo pacman -Syu` (or Discover). Never `pacman -Sy <package>` on its own: that's a
+- Always update with `sudo pacman -Syu` (or Cachy-Update). Never `pacman -Sy <package>` on its own: that's a
   partial upgrade and can break programs.
 - Use `sudo <command>` rather than `sudo su`.
 
@@ -144,13 +149,20 @@ sudo cachyos-rate-mirrors
 ```
 
 <a id="discover"></a>
-### Updates with Discover
+<a id="cachy-update"></a>
+### Updates with Cachy-Update
 
-Discover installs updates with a click and a weekly reminder, and `snap-pac` still takes a restore
-point before and after. Set it in **System Settings → Software Update**: Update software **Manually**,
-Notification frequency **Weekly**, Apply system updates **Immediately**. `pacman -Qm` should print
-nothing (everything comes from the official repositories, so Discover can update it all). Don't run
-Discover and `sudo pacman -Syu` at the same time.
+Discover and its weekly bell are KDE's, so on Cinnamon updates come from **Cachy-Update**, CachyOS's own
+update notifier (a fork of Arch-Update). Its icon sits near the clock and changes when updates are
+waiting; clicking it opens a terminal that lists them, asks for the password and runs `pacman -Syu`,
+so `snap-pac` still takes a restore point before and after. Checkup's step installs it and turns the
+icon on at login (`cachy-update --tray --enable`; CachyOS Hello → Apps/Tweaks → **Cachy Update
+enabled** does the same). If the icon doesn't appear after logging in, a known Cinnamon quirk:
+```bash
+systemctl --user enable --now arch-update-tray.service
+```
+`pacman -Qm` should print nothing (everything comes from the official repositories). Don't run
+Cachy-Update and `sudo pacman -Syu` at the same time.
 
 <a id="snapshot-restore"></a>
 ### Making a restore point permanent
@@ -183,14 +195,15 @@ prints `Y` twice. To undo it, delete `/etc/modprobe.d/rtw88.conf` and reboot.
 <a id="usb-automount"></a>
 ### Auto-mount USB drives
 
+Cinnamon's file manager (Nemo) mounts USB drives when they're plugged in. Checkup's step makes sure
+both settings are on (mount, and open a window):
 ```bash
-kcmshell6 kcm_device_automounter
+gsettings set org.cinnamon.desktop.media-handling automount true
+gsettings set org.cinnamon.desktop.media-handling automount-open true
 ```
-Tick **On Login** and **On Attach**, Apply, then **reboot** (a KDE bug hides the device list until you do).
-Always eject before unplugging (the eject arrow beside the drive in Dolphin).
+Always eject before unplugging (the eject arrow beside the drive in Nemo's sidebar).
 
 <a id="ntfs"></a>
-<a id="ntfs-usb-autofix"></a>
 ### USB drives that won't open after Windows
 
 **Symptom:** *wrong fs type, bad option, bad superblock on /dev/sdX1* when opening an NTFS stick or
@@ -202,8 +215,8 @@ runs `ntfsfix -d` on an NTFS **USB** drive the moment it is plugged in, only if 
 Internal drives are never touched. By hand: `sudo ntfsfix -d /dev/sdX1` (with the `-d`; without it,
 ntfsfix *sets* the mark instead). `ntfsfix` comes from `ntfsprogs`; don't install `ntfs-3g` instead,
 which can take over from the kernel's faster `ntfs3` driver.
-If KDE tries to open the drive at the same moment the fix runs and the first try fails, click it in
-Dolphin again a second later.
+If Nemo tries to open the drive at the same moment the fix runs and the first try fails, click it in
+Nemo again a second later.
 
 `journalctl -u 'ntfs-usb-autofix@*' -n 20` shows what it did. It clears the mark and fixes simple
 problems only: a drive pulled out in the middle of a copy can still have a damaged file, which needs
@@ -212,8 +225,10 @@ problems only: a drive pulled out in the middle of a copy can still have a damag
 <a id="backups"></a>
 ### Backups of your files
 
-Restore points undo a bad update but don't protect documents and photos. **Kup** (System Settings →
-**Backups**) backs them up to an external drive; "Versioned backup" keeps older copies of each file.
+Restore points undo a bad update but don't protect documents and photos. **Backups** (Deja Dup, in
+the menu) backs them up to an external drive on a schedule and keeps older copies of each file.
+Point it at the external drive and turn on **Back up automatically**. Drive health: the **Disks** app
+(`gnome-disk-utility`) shows each drive's SMART status.
 
 ---
 
@@ -278,30 +293,31 @@ again, and Secure Boot may need the [Secure Boot section](#secure-boot-do-this-l
 <a id="for-the-person-using-this-computer"></a>
 ## For the person using this computer
 
-**Updating (about once a week).** When a small bell or arrow icon appears at the bottom right, or
-once a week anyway:
+**Updating (about once a week).** When the CachyOS update icon near the clock shows updates
+waiting, or once a week anyway:
 
-1. Open **Discover** from the app menu and click **Updates** on the left.
-2. Click **Update All** and type your password.
-3. Wait until it says it's done, then restart if it asks you to. Don't switch the computer off while
-   it's updating.
+1. Click the update icon. A window opens with a list of updates.
+2. When it asks, press **Enter** to go ahead, then type your password (nothing shows while you type;
+   that's normal) and press **Enter**.
+3. Wait until it says it's done, then press **Enter** to close the window. If it says to restart,
+   restart. Don't switch the computer off while it's updating.
 
 The computer saves a restore point before every update by itself, so an update can always be undone.
 
 **Sending a document to someone.** LibreOffice saves in the same format as Word, so people on Windows
 can open what you send.
 
-**USB sticks.** Plug it in and it opens by itself. Before pulling it out, click the eject arrow next to
-it in the file manager.
+**USB sticks.** Plug it in and a window with its files opens by itself. Before pulling it out, click
+the eject arrow next to it in the file manager's sidebar.
 
-**An app stops responding.** Wait a minute. If it's still stuck, right-click its icon in the taskbar
-and choose **Close**. If it won't close, press **Ctrl+Alt+Esc**, then click the stuck window.
+**An app stops responding.** Wait a minute. If it's still stuck, click the **X** in its corner and
+choose **Force Quit** when asked, or right-click its button on the panel and choose **Close**.
 
 **The whole computer freezes.** Hold the power button for 10 seconds until it switches off, wait a few
 seconds, then press it again. Anything you hadn't saved is lost, but your files are fine.
 
-**The internet or sound stops working.** Restart the computer first (app menu → **Restart**). That
-fixes most things.
+**The internet or sound stops working.** Restart the computer first (menu → the power button →
+**Restart**). That fixes most things.
 
 **The computer doesn't start properly after an update.** Go back to how it was before:
 
@@ -315,7 +331,7 @@ fixes most things.
    Until then, choose the snapshot again each time you switch the computer on.
 
 **Never** type commands that a website, pop-up, email or caller tells you to, and never let anyone
-"connect to your computer to fix it". Don't install apps from outside Discover. When in doubt, ask.
+"connect to your computer to fix it". Don't install apps from websites. When in doubt, ask.
 
 ---
 

@@ -105,7 +105,7 @@ The safety net instead of a second kernel is the **boot snapshots**: CachyOS sna
 updates, and the boot menu can start from one.
 
 Kernel packages that belong together: `linux-cachyos-lts`, `linux-cachyos-lts-headers`,
-`linux-cachyos-lts-nvidia-open`. Checkup's **One kernel, with its NVIDIA module** check makes sure exactly these
+`linux-cachyos-lts-nvidia-open`. Checkup's **Only the right kernel installed** check makes sure exactly these
 are installed: it adds a missing piece, and removes any extra kernel (never the one that's running).
 The kernel this laptop should use is set by `"kernel"` in `machines.json`; change it there if you switch.
 
