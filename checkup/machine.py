@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from .discover import merged_extras
-from .util import read, repo_dir
+from .util import HOME, read, repo_dir
 
 PACKAGED = Path("/usr/share/checkup/machines.json")
 REPO = Path(__file__).resolve().parent.parent / "machines.json"
@@ -25,6 +25,12 @@ class Machine:
     extras: dict = field(default_factory=dict)   # things found on the laptop by the scan (discover.py)
     kernel: str = ""                             # the one kernel package this laptop should have
     steps: str = ""                              # folder of this laptop's guide steps, e.g. steps/legion-i9
+    name: str = ""                               # your own name for it, kept only on this computer
+
+    @property
+    def display(self):
+        """The name to show: your own name for this computer if you gave it one, else the profile's label."""
+        return self.name or self.label
 
 
 def profiles():
@@ -34,6 +40,19 @@ def profiles():
             data = json.loads(path.read_text())
             return {k: v for k, v in data.items() if not k.startswith("_")}
     return {}
+
+
+CONFIG_FILE = HOME / ".config/checkup/config.json"
+
+
+def nicknames():
+    """Your own names for profiles ({id: name}). Stored only on this computer, never in the repo,
+    so a name like "Mindy's laptop" doesn't end up on GitHub (fix log entries keep the profile label)."""
+    try:
+        names = json.loads(CONFIG_FILE.read_text()).get("names", {})
+        return {k: str(v) for k, v in names.items() if str(v).strip()}
+    except (OSError, ValueError, AttributeError):
+        return {}
 
 
 def cpu_model():
@@ -58,7 +77,7 @@ def detect(override=""):
         return Machine(mid, p.get("label", mid), cpu, product, list(p.get("checks", [])), how,
                        list(p.get("health", [])), dict(p.get("limits", {})), p.get("guide", "guides/README.md"),
                        merged_extras(p.get("extras", {}), mid), p.get("kernel", ""),
-                       p.get("steps", ""))
+                       p.get("steps", ""), nicknames().get(mid, ""))
 
     if override == "none":   # "none of these": general checks only
         return Machine("unknown", "Other computer", cpu, product, ["updates", "reboot", "dns"], "your choice")
