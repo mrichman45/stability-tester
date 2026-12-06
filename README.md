@@ -5,7 +5,7 @@
 | Tab | What it does | Works on |
 |---|---|---|
 | **My Setup** | Scans the laptop for apps and settings its guide doesn't cover yet and adds them automatically. Checks every fix from the guide; **Set up this laptop** applies all of them in one go, for example after a reinstall. | Laptops with a profile |
-| **Stability** | Stress-tests the CPU, GPU, RAM and disks with live temperature graphs, and checks the system log for hardware errors. On a profiled laptop it also tests that the laptop's profile still **works**, and **Reapply fixes** puts back anything an update broke. | Any computer |
+| **Stability** | Stress-tests the CPU, GPU, RAM and disks with live temperature graphs, and checks the system log for hardware errors. While it runs, the computer won't sleep, blank or lock the screen (released automatically when the test ends, is stopped, or Checkup closes). On a profiled laptop it also tests that the laptop's profile still **works**, and **Reapply fixes** puts back anything an update broke. | Any computer |
 | **Guide** | Shows this laptop's guide. Fixed problems are added to its fix log automatically, and **Sync with GitHub** shares them. | Laptops with a profile |
 
 ## Laptops
