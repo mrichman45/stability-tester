@@ -33,7 +33,7 @@ HEAL_CONFIGS=yes                                     # no = never write audio co
 STEAM_WATCH=yes                                      # no = never restart Steam when the charger changes
 MENU_WATCH=yes                                       # no = don't re-run gpu-app --auto when the app menu changes
 KEYBOARD=yes                                         # no = don't run the keyboard lighting (OpenRGB + keyfx)
-KB_PAUSE="${XDG_RUNTIME_DIR:-/tmp}/keyfx-paused"     # while this file exists, keyfx isn't restarted (for keyfx test)
+KB_PAUSE="${XDG_RUNTIME_DIR:-/tmp}/keyfx-paused"     # while this file exists, OpenRGB and keyfx aren't restarted
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/legion-session"
 STAMP="$STATE/last-update"
 AUTO_FLAG="$STATE/auto-call"                         # present while call mode was switched on automatically
@@ -395,6 +395,7 @@ menu_watch() {
 keyboard_loop() {
   command -v openrgb >/dev/null && [[ -x $HOME/.local/bin/keyfx ]] || { log "keyboard lighting: openrgb or keyfx missing, not started"; return 0; }
   while true; do
+    [[ -e $KB_PAUSE ]] && { sleep 5; continue; }      # paused: leave both alone (keyfx test, the OpenRGB app)
     if ! systemctl --user is-active -q openrgb-server.service; then
       systemctl --user stop keyfx.service 2>/dev/null     # keyfx connects again to the new server
       systemd-run --user --collect --quiet --unit=openrgb-server \
@@ -403,7 +404,7 @@ keyboard_loop() {
         /usr/bin/openrgb --server >/dev/null 2>&1 && log "started OpenRGB"
       sleep 3
     fi
-    if [[ ! -e $KB_PAUSE ]] && ! systemctl --user is-active -q keyfx.service; then
+    if ! systemctl --user is-active -q keyfx.service; then
       systemd-run --user --collect --quiet --unit=keyfx \
         --description="keyfx keyboard lighting (started by legion-session)" \
         "$HOME/.local/bin/keyfx" run >/dev/null 2>&1 && log "started keyfx"
