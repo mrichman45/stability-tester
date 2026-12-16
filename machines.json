@@ -97,7 +97,7 @@
       "webcam-service"
     ],
     "limits": {
-      "cpu": 100,
+      "cpu": 95,
       "gpu": 87
     },
     "kernel": "linux-cachyos-lts",
