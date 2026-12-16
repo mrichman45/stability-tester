@@ -20,6 +20,18 @@
       "root": true
     },
     {
+      "src": "legion-red-limits",
+      "dest": "/usr/local/bin/legion-red-limits",
+      "mode": "755",
+      "root": true
+    },
+    {
+      "src": "legion-red-limits.service",
+      "dest": "/etc/systemd/system/legion-red-limits.service",
+      "mode": "644",
+      "root": true
+    },
+    {
       "src": "legion-system-10-modprobe.conf",
       "dest": "/etc/systemd/system/legion-system.service.d/10-modprobe.conf",
       "mode": "644",
@@ -101,6 +113,7 @@
   ],
   "enable": [
     "legion-system.service",
+    "legion-red-limits.service",
     "legiond.service",
     "legiond-onresume.service"
   ],

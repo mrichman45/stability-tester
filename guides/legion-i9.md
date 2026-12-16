@@ -231,7 +231,7 @@ username, drive IDs and network replaced by placeholders. Optional steps start u
 
 Not automated, because they happen outside CachyOS or in another app's window: the BIOS settings
 (install step 1), the installer itself (install steps 2–6), Secure Boot's Setup Mode and key
-enrolment (section 17), fan presets in `sudo legion_gui`, Steam/Heroic settings, the Windows side of
+enrolment (section 17), Steam/Heroic settings, the Windows side of
 WinBoat, and Bottles (Flatpak only). Checkup still tests the ones it can and says what to do.
 
 | Step | Guide section | How |
@@ -247,7 +247,7 @@ WinBoat, and Bottles (Flatpak only). Checkup still tests the ones it can and say
 | Drive health warnings, monthly scrub, and trim done once | Kernel and stability settings | automatic |
 | Legion module reloads itself after a driver update | If the Legion module stops being loaded | automatic |
 | LenovoLegionLinux: fans, Fn+Q modes, battery limit | Fans, power modes, battery (Vantage replacement) | automatic |
-| legiond: fan presets on, its CPU and GPU control off | Enable legiond (automatic fan profiles) | automatic — only when [ -d /usr/share/legion_linux ] &#124;&#124; [ -d /etc/legion_linux ] |
+| legiond: fan, CPU and GPU control off (the firmware runs the fans) | Enable legiond (automatic fan profiles) | automatic — only when [ -d /usr/share/legion_linux ] &#124;&#124; [ -d /etc/legion_linux ] |
 | PRIME offload tools, Intel Vulkan, nvidia-persistenced off | 3. Graphics: which GPU runs what | automatic |
 | RTX HDMI audio switch (lets the RTX power down) | HDMI audio switch | optional (unticked) |
 | GPU widgets don't wake the RTX | GPU widgets that don't wake the RTX | automatic — only when [ -e ~/.local/share/nvstats-service/backend/nvstats_gpu.py ] &#124;&#124; [ -e ~/.local/share/plasma/plasmoids/org.dfuse.hardwaremonitor/contents/scripts/sensors.py ] |
@@ -294,15 +294,16 @@ the *Legion services* check reports anything missing, switched off or edited sin
 
 | File | Where it goes | What it does |
 |---|---|---|
-| `legion-system` + `legion-system.service` | `/usr/local/bin`, `/etc/systemd/system` | Root service: wakes the RTX, sets CPU speed caps and fans per Fn+Q mode, keeps power-profiles-daemon in step, runs nvidia-powerd only on the charger, then calls legion-power |
+| `legion-system` + `legion-system.service` | `/usr/local/bin`, `/etc/systemd/system` | Root service: wakes the RTX, sets CPU speed caps and fans per Fn+Q mode (red: the firmware's curve, full speed while the CPU or GPU is at 80 °C or more until both are back at 75 °C), keeps power-profiles-daemon in step, runs nvidia-powerd only on the charger, then calls legion-power |
+| `legion-red-limits` + `legion-red-limits.service` | `/usr/local/bin`, `/etc/systemd/system` | Red mode on the charger: keeps the CPU's long-term power cap at 125 W (the replacement motherboard's controller sets 80 W); puts the controller's value back in other modes or on battery |
 | `legion-power` | `/usr/local/bin` | Battery vs charger tuning; stops GPU-polling user services (nvstats) on battery |
 | `legion-system-10-modprobe.conf`, `legion-modules.conf` | `/etc/systemd/system/legion-system.service.d/10-modprobe.conf`, `/etc/modules-load.d/legion.conf` | Loads the `legion_laptop` module at boot and before legion-system |
 | `legion-session` + `legion-session.service` | `~/.local/bin`, `~/.config/systemd/user` | Per-login: headset switching (Bluetooth, USB dock, HDMI), call mode, speaker wake, weekly update reminder, repairs its own audio configs |
-| `gpu-run`, `game-gpu`, `steam-gpu`, `gpu-app` | `~/.local/bin` | Start an app on the RTX on the charger, Intel on battery (`gpu-run --which` shows which) |
+| `gpu-run`, `game-gpu`, `steam-gpu`, `gpu-app` | `~/.local/bin` | Start an app on the RTX on the charger, Intel on battery (`gpu-run --which` shows which); `game-gpu` and `steam-gpu` also turn MangoHud on, for games only |
 | `steam-power-watch` + `steam-power-watch.service`, `gpu-app-auto.path/.service` | `~/.local/bin`, `~/.config/systemd/user` | Re-route Steam and newly installed games when power or the app menu changes |
 | `ntfs-autofix.sh` | `/usr/local/sbin` | Repairs a dirty NTFS data drive at boot so it still mounts (`--install` sets up its boot service) |
 
-Also needed: `legiond` and `legiond-onresume` from LenovoLegionLinux on, `legiond-cpuset.timer` off,
+Also needed: `legion-red-limits` on, `legiond` and `legiond-onresume` from LenovoLegionLinux on (with `fan_control=false`), `legiond-cpuset.timer` off,
 `nvidia-powerd` not enabled at boot (legion-system starts it on the charger).
 
 Check they're running:

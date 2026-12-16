@@ -24,6 +24,9 @@ DGPU_WAKE=yes          # no = skip the RTX wake (e.g. BIOS set to Discrete)
 WAKE_ALWAYS=no         # yes = wake the RTX at startup even when it is already on the bus
 FAN_CONTROL=yes        # no = leave the fans to the firmware and legiond
 PERF_FULLSPEED=no      # yes = performance runs the fans at full speed all the time
+PERF_BOOST=yes         # yes = in performance, run the fans at full speed only while hot
+BOOST_ON=80           # °C, CPU or GPU, that switches the boost on
+BOOST_OFF=75           # °C that both must be back at before it switches off
 SYNC_PROFILE=yes       # no = leave power-profiles-daemon alone (back to launch options)
 POWERD_ON_AC=yes       # no = leave nvidia-powerd to systemd (re-enable the unit if you set this)
 TUNABLES=yes           # no = skip legion-power (device runtime PM etc. on battery)
@@ -130,12 +133,42 @@ sync_tunables() {  # device power tunables that only matter unplugged; see legio
   QUIET=1 "$LEGION_POWER" "$want" && { lasttune=$want; log "tunables=$want"; }
 }
 
+hot_temp() {  # highest of CPU and GPU from the Legion sensor (doesn't wake the RTX)
+  hm=""
+  for h in /sys/class/hwmon/hwmon*; do
+    [ "$(cat "$h/name" 2>/dev/null)" = legion_hwmon ] && hm=$h && break
+  done
+  [ -n "$hm" ] || { echo 0; return; }
+  max=0
+  for l in "$hm"/temp*_label; do
+    case "$(cat "$l" 2>/dev/null)" in
+      CPU*|GPU*) v=$(cat "${l%_label}_input" 2>/dev/null || echo 0); v=$((v / 1000))
+                 [ "$v" -gt "$max" ] && max=$v ;;
+    esac
+  done
+  echo "$max"
+}
+
+check_boost() {  # red mode only: fans to full speed at BOOST_ON, back to the firmware curve at BOOST_OFF
+  [ "$PERF_BOOST" = yes ] && [ "$PERF_FULLSPEED" != yes ] && [ "$FAN_CONTROL" = yes ] && [ -n "$LEG" ] || return 0
+  case "$cur" in
+    performance) ;;
+    *) boost=0; return 0 ;;
+  esac
+  t=$(hot_temp)
+  if [ "$boost" = 0 ] && [ "$t" -ge "$BOOST_ON" ]; then
+    boost=1; put "$LEG/fan_unlock" 1; log "fan boost on at ${t}°C"
+  elif [ "$boost" = 1 ] && [ "$t" -le "$BOOST_OFF" ]; then
+    boost=0; put "$LEG/fan_unlock" 0; log "fan boost off at ${t}°C"
+  fi
+}
+
 apply_mode() {  # returns 1 if the firmware refused the turbo setting (caller retries soon)
   case "$1" in
     quiet|low-power) turbo_off=1; cap=$QUIET_CAP;    set_fans 0 0 ;;
     balanced)        turbo_off=0; cap=$BALANCED_CAP; set_fans 0 0 ;;
     performance)     turbo_off=0; cap=0
-                     if [ "$PERF_FULLSPEED" = yes ]; then set_fans 1 1; else set_fans 1 0; fi ;;
+                     if [ "$PERF_FULLSPEED" = yes ]; then set_fans 1 1; else set_fans "$boost" 0; fi ;;
     *)               turbo_off=0; cap=0;             set_fans 1 0 ;;
   esac
   sync_profile "$1"
@@ -153,6 +186,7 @@ apply_mode() {  # returns 1 if the firmware refused the turbo setting (caller re
 
 wait_legion
 wake_dgpu_if_needed
+boost=0
 lasttune=""
 cur=$(cat "$PROFILE" 2>/dev/null); apply_mode "$cur"; last=$cur
 if on_ac; then lastac=ac; else lastac=battery; fi
@@ -173,6 +207,7 @@ while true; do
   if [ "$cur" != "$last" ] || [ "$ac" != "$lastac" ]; then   # firmware finishes switching, re-read
     sleep "$SETTLE"; cur=$(cat "$PROFILE" 2>/dev/null)
   fi
+  check_boost
   if [ "$cur" != "$last" ] || [ "$ac" != "$lastac" ] || [ "$n" -ge 15 ] || [ "$retry" -gt 0 ]; then
     [ "$cur" != "$last" ] && log "mode=$cur"
     [ "$ac" != "$lastac" ] && [ -n "$lastac" ] && log "power=$ac"

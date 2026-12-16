@@ -1,0 +1,24 @@
+#!/bin/sh
+# Keep the CPU long-term power cap at 125 W in Red mode on AC.
+M=/sys/class/powercap/intel-rapl-mmio:0/constraint_0_power_limit_uw
+WANT=125000000
+orig=""
+while :; do
+    ac=0
+    for s in /sys/class/power_supply/*; do
+        [ "$(cat "$s/type" 2>/dev/null)" = Mains ] && [ "$(cat "$s/online" 2>/dev/null)" = 1 ] && ac=1
+    done
+    prof=$(cat /sys/firmware/acpi/platform_profile 2>/dev/null)
+    cur=$(cat "$M" 2>/dev/null || echo 0)
+    if [ "$prof" = performance ] && [ "$ac" = 1 ]; then
+        if [ "$cur" -lt "$WANT" ]; then
+            orig=$cur
+            echo "$WANT" > "$M" && echo "Red mode on AC: long-term cap $((cur/1000000)) W -> $((WANT/1000000)) W"
+        fi
+    elif [ -n "$orig" ]; then
+        # Put the controller's value back, unless it already set its own.
+        [ "$cur" = "$WANT" ] && echo "$orig" > "$M" && echo "Left Red/AC: cap back to $((orig/1000000)) W"
+        orig=""
+    fi
+    sleep 5
+done

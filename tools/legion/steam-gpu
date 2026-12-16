@@ -5,6 +5,7 @@
 if pgrep -x steam >/dev/null; then
   exec /usr/bin/steam "$@"      # already running: hand the request (e.g. a store link) to it
 fi
+export MANGOHUD=1   # MangoHud only in games, not every app
 gpu=$("$HOME/.local/bin/gpu-run" --which)
 echo "$gpu" > "$HOME/.config/gpu-mode-steam"
 if [ "$gpu" = nvidia ]; then

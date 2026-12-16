@@ -1,0 +1,11 @@
+[Unit]
+Description=Keep CPU long-term power at 125 W in Red mode on AC
+After=legiond.service
+
+[Service]
+ExecStart=/usr/local/bin/legion-red-limits
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
