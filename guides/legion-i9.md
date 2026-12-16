@@ -508,7 +508,7 @@ Checkup found these on the laptop and added them to its profile, so **Set up thi
 
 **Apps**
 ```bash
-sudo pacman -S --needed bup catgirldownloaderqt-git chntpw claude-desktop cups-browsed dolphin-plugins elisa espeak-ng etcher-bin extra-cmake-modules fcitx5 fcitx5-configtool fcitx5-gtk fcitx5-mozc fcitx5-qt fuse2 gamescope-session-cachyos github-cli gst-plugin-va gst-plugins-base gst-plugins-good guvcview handbrake httpdirfs intel-media-driver jdk17-openjdk komikku kup lenovolegionlinux-dkms lib32-gamemode lib32-vulkan-intel libreoffice-fresh-sdk libxml2-legacy nodejs noise-suppression-for-voice npm nvme-cli nvtop nyancat obs-studio okular papirus-icon-theme plasma-disks plasma-splash-nyarch powertop print-manager python-build python-installer qbittorrent qogir-icon-theme rustup s-tui sane-airscan skanpage solaar speech-dispatcher turbostat udftools vivaldi vlc-gui-qt vpl-gpu-rt vulkan-intel wit
+sudo pacman -S --needed bup catgirldownloaderqt-git chntpw claude-desktop cups-browsed dolphin-plugins elisa espeak-ng etcher-bin extra-cmake-modules fcitx5 fcitx5-configtool fcitx5-gtk fcitx5-mozc fcitx5-qt fuse2 gamescope-session-cachyos github-cli gst-plugin-va gst-plugins-base gst-plugins-good guvcview handbrake httpdirfs intel-media-driver jdk17-openjdk komikku kup lenovolegionlinux-dkms lib32-gamemode lib32-vulkan-intel libreoffice-fresh-sdk libxml2-legacy mingw-w64-gcc nodejs noise-suppression-for-voice npm nvme-cli nvtop nyancat obs-studio okular openrgb papirus-icon-theme plasma-disks plasma-splash-nyarch powertop print-manager python-build python-installer qbittorrent qogir-icon-theme qpdf rustup s-tui sane-airscan skanpage solaar speech-dispatcher turbostat udftools vivaldi vlc-gui-qt vpl-gpu-rt vulkan-intel wit
 ```
 
 **AUR apps**
@@ -528,11 +528,20 @@ paru -S --needed makemkv-libaacs
 paru -S --needed nordvpn-gui
 paru -S --needed nyarch-customize-kde
 paru -S --needed open-wallpaper-engine
+paru -S --needed pagewright
 paru -S --needed pcsx2
 paru -S --needed pear-desktop-bin
 paru -S --needed plasma-splash-nyarch
 paru -S --needed plymouth-theme-nyarch-logo
 paru -S --needed rpcs3-bin
+paru -S --needed ttf-ms-win11-auto
+paru -S --needed ttf-ms-win11-auto-japanese
+paru -S --needed ttf-ms-win11-auto-korean
+paru -S --needed ttf-ms-win11-auto-other
+paru -S --needed ttf-ms-win11-auto-sea
+paru -S --needed ttf-ms-win11-auto-thai
+paru -S --needed ttf-ms-win11-auto-zh_cn
+paru -S --needed ttf-ms-win11-auto-zh_tw
 paru -S --needed waywallen
 paru -S --needed whatauri-git
 ```
@@ -550,6 +559,7 @@ sudo pacman -Rns alsa-tools noisetorch
 **Services**
 ```bash
 sudo systemctl enable --now cups-browsed.service
+sudo systemctl enable --now legion-red-limits.service
 sudo systemctl enable --now legion-system.service
 sudo systemctl enable --now rtx-hdmi-auto.service
 sudo systemctl enable --now vantaged.service
@@ -564,6 +574,9 @@ systemctl --user enable --now tas2781-fix.service
 ```bash
 sudo usermod -aG nopasswdlogin <your-username>
 ```
+
+**By hand**
+- network-share-cifs
 <!-- checkup:found:end -->
 
 ---
@@ -573,6 +586,13 @@ sudo usermod -aG nopasswdlogin <your-username>
 Entries below are added automatically by Checkup when a problem it found has been fixed.
 
 <!-- checkup:fix-log -->
+
+### 2026-12-16 · Lenovo Legion i9 · Games capped at 60 FPS (Shift+F1: 144, then no cap)
+- **Problem:** MangoHud doesn't start with every game, so no cap applies
+- **Fix:** Fixed outside Checkup
+- **More:** [Games capped at 60 FPS (Shift+F1: 144, then no cap)](#set-up-this-laptop-the-guide-s-steps)
+
+
 
 ### 2026-12-04 · Lenovo Legion i9 · Japanese typing (Fcitx 5 + Mozc)
 - **Problem:** Done, and this laptop has settings the repo doesn't: ~/.config/fcitx5/profile.

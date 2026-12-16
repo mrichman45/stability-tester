@@ -118,11 +118,20 @@
         "nordvpn-gui",
         "nyarch-customize-kde",
         "open-wallpaper-engine",
+        "pagewright",
         "pcsx2",
         "pear-desktop-bin",
         "plasma-splash-nyarch",
         "plymouth-theme-nyarch-logo",
         "rpcs3-bin",
+        "ttf-ms-win11-auto",
+        "ttf-ms-win11-auto-japanese",
+        "ttf-ms-win11-auto-korean",
+        "ttf-ms-win11-auto-other",
+        "ttf-ms-win11-auto-sea",
+        "ttf-ms-win11-auto-thai",
+        "ttf-ms-win11-auto-zh_cn",
+        "ttf-ms-win11-auto-zh_tw",
         "waywallen",
         "whatauri-git"
       ],
@@ -160,6 +169,7 @@
         "lib32-vulkan-intel",
         "libreoffice-fresh-sdk",
         "libxml2-legacy",
+        "mingw-w64-gcc",
         "nodejs",
         "noise-suppression-for-voice",
         "npm",
@@ -168,6 +178,7 @@
         "nyancat",
         "obs-studio",
         "okular",
+        "openrgb",
         "papirus-icon-theme",
         "plasma-disks",
         "plasma-splash-nyarch",
@@ -177,6 +188,7 @@
         "python-installer",
         "qbittorrent",
         "qogir-icon-theme",
+        "qpdf",
         "rustup",
         "s-tui",
         "sane-airscan",
@@ -197,6 +209,7 @@
       ],
       "services": [
         "cups-browsed.service",
+        "legion-red-limits.service",
         "legion-system.service",
         "rtx-hdmi-auto.service",
         "vantaged.service"
@@ -209,7 +222,13 @@
       ],
       "flatpaks": [
         "org.vinegarhq.Sober"
-      ]
+      ],
+      "notes": [
+        "network-share-cifs"
+      ],
+      "note_text": {
+        "network-share-cifs": "A Windows/Samba network share (`<network-share>`) is mounted at boot from /etc/fstab (at `<mount-point>`). Recreate it by hand after a reinstall; it needs the share's address and password."
+      }
     },
     "steps": "steps/legion-i9"
   },
