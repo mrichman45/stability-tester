@@ -313,5 +313,33 @@
     },
     "steps": "steps/desktop-4600g",
     "kernel": "linux-cachyos-lts"
+  },
+  "office-5700g": {
+    "label": "Office desktop (Ryzen 7 5700G)",
+    "guide": "guides/office-5700g.md",
+    "cpu": [
+      "5700G"
+    ],
+    "product": [
+      "B550M-ITX/ac"
+    ],
+    "checks": [
+      "updates",
+      "reboot",
+      "kernel",
+      "secure-boot",
+      "ntfsprogs",
+      "dns",
+      "docker"
+    ],
+    "health": [
+      "docker"
+    ],
+    "limits": {
+      "cpu": 90,
+      "gpu": 90
+    },
+    "steps": "steps/office-5700g",
+    "kernel": "linux-cachyos-lts"
   }
 }

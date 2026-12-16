@@ -1,0 +1,92 @@
+# Office desktop (Ryzen 7 5700G): Linux guide
+
+| | |
+|---|---|
+| **Hardware** | Mini-ITX desktop: ASRock B550M-ITX/ac, AMD Ryzen 7 5700G (8 cores, 16 threads) with Radeon graphics, 64 GB RAM, Windows 11 IoT LTSC on the NVMe drive and CachyOS on the Samsung 860 QVO SSD. The board's HDMI port is broken: the three monitors run from DisplayPort through an MST hub |
+| **System** | CachyOS, KDE Plasma |
+| **Checkup profile** | `office-5700g` in [`machines.json`](../machines.json) |
+
+This computer uses the **fish** shell (the CachyOS default).
+
+> **Placeholders.** Personal details are replaced so this repo can be public:
+> `<your-username>` your login name · `<file-dump-ip>` the PC that shares File Dump ·
+> `<printer-ip>` the Canon's address. Use your own values when you copy a command.
+
+**What to expect.** An office computer. **WinBoat is where she works**: Microsoft Office, One Calendar,
+hearings on escribers.net, the Canon printer and MF Scan Utility all run in Windows inside WinBoat.
+Linux around it handles the three monitors (Wallpaper Engine on each), File Dump, printing and updates.
+The full step-by-step setup is in the Office Desktop guide; this file holds the parts Checkup sets up
+and checks.
+
+---
+<a id="set-up-this-laptop-the-guide-s-steps"></a>
+## Set up this computer: the guide's steps
+
+Every step below is a file in `steps/office-5700g/`: a test that says whether it's done, and the
+commands that do it. **Set up this laptop** runs every step that isn't done, with one password prompt;
+steps already done are skipped.
+
+| Step | Guide section | How |
+|---|---|---|
+| WinBoat's Windows can reach File Dump and the printer (Docker kept off the home network's addresses) | 12. WinBoat: where she works | automatic |
+| WinBoat with working USB passthrough | 12. WinBoat: where she works | automatic |
+| Windows in WinBoat is on the home network too (so MF Scan Utility finds the Canon) | 12. WinBoat: where she works | automatic — once Windows is installed in WinBoat, on wired Ethernet, with the WinBoat app closed |
+
+Checkup also checks updates, the LTS kernel, Secure Boot, NTFS tools, DNS and Docker.
+
+---
+## 12. WinBoat: where she works
+
+### Docker and the home network
+
+Windows inside WinBoat reaches the home network through this computer, as long as no Docker network
+uses the home network's addresses and the firewall lets the traffic through. Checkup pins Docker's
+networks to `172.x` in `/etc/docker/daemon.json` and adds the firewall route:
+
+```
+sudo ufw route allow from 172.16.0.0/12 to <home-subnet>
+docker run --rm alpine nc -zv <file-dump-ip> 445     # "open"
+docker run --rm alpine nc -zv <printer-ip> 9100      # "open"
+```
+
+### WinBoat and USB passthrough
+
+The same fix as the Legion: `winboat-usb`, `winboat-usb-bake` and a pacman hook that re-applies it
+after every WinBoat update. After the step, log out and back in, open WinBoat and install Windows 11
+(10 threads, 24 GB RAM, 200 GB disk).
+
+### Windows on the home network (winboat-lan)
+
+Canon's **MF Network Scanner Selector**, which **MF Scan Utility** depends on, only finds scanners by
+searching the local network and has no box for an address; Canon says it doesn't work past a router.
+Windows inside WinBoat normally sits behind this computer on a private network, so `winboat-lan` gives
+Windows a **second network card directly on the home network**, with its own address from the router.
+WinBoat keeps its own card, so the app, `\\host.lan\Data` and USB passthrough are unchanged.
+
+How it works: WinBoat's Windows container (dockur) runs `/run/start.sh` before Windows starts.
+`winboat-lan setup` mounts its own hook there, creates a macvlan Docker network on the wired network
+card, and adds that network to WinBoat's `docker-compose.yml`. The hook makes a macvtap device on it
+and hands it to QEMU as a second virtio network card (MAC `02:57:42:4C:41:4E`).
+
+- **Wired Ethernet only** (routers reject the extra card over Wi-Fi). The script stops on Wi-Fi, and
+  Checkup skips the step.
+- **WinBoat must be closed** while it runs: quit it from the tray icon.
+- In Windows, as admin: `Set-NetConnectionProfile -InterfaceAlias "Ethernet 2" -NetworkCategory Private`,
+  then tick the MF450 in MF Network Scanner Selector and scan with MF Scan Utility (save to `Z:\`).
+- `winboat-lan status` checks it; `winboat-lan undo` puts WinBoat back as it was.
+- Linux can't reach Windows on its home-network address (a macvlan limit); WinBoat doesn't use it.
+- If a WinBoat update rewrites its settings and the card disappears, Checkup shows the step as not
+  done: quit WinBoat and run **Set up this laptop** (or `winboat-lan setup`) again.
+
+---
+
+<!-- checkup:found:start -->
+<!-- checkup:found:end -->
+
+---
+
+## Fix log
+
+Entries below are added automatically by Checkup when a problem it found has been fixed.
+
+<!-- checkup:fix-log -->
