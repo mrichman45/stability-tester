@@ -1,6 +1,6 @@
 #!/bin/sh
 # gpu-app NAME          make the menu entry NAME(.desktop) start through game-gpu
-# gpu-app --auto        do that for every game and emulator menu entry (run by gpu-app-auto.path)
+# gpu-app --auto        do that for every game and emulator menu entry (run by legion-session when the app menu changes)
 # gpu-app --find WORD   show menu entries whose file name contains WORD
 # gpu-app --list        show entries set up this way
 # gpu-app --remove NAME undo it, and keep --auto from setting it up again
