@@ -210,7 +210,6 @@
       "services": [
         "cups-browsed.service",
         "legion-system.service",
-        "rtx-hdmi-auto.service",
         "vantaged.service"
       ],
       "user_services": [

@@ -294,12 +294,11 @@ the *Legion services* check reports anything missing, switched off or edited sin
 
 | File | Where it goes | What it does |
 |---|---|---|
-| `legion-system` + `legion-system.service` | `/usr/local/bin`, `/etc/systemd/system` | The one root service: wakes the RTX, sets CPU speed caps and fans per Fn+Q mode (red: the firmware's curve, full speed while the CPU or GPU is at 80 °C or more until both are back at 75 °C), holds the CPU's long-term power cap at 125 W in red on the charger (`RED_PL1`; the replacement motherboard's controller sets 80 W), keeps power-profiles-daemon in step, runs nvidia-powerd only on the charger, then calls legion-power |
+| `legion-system` + `legion-system.service` | `/usr/local/bin`, `/etc/systemd/system` | The one root service: wakes the RTX, sets CPU speed caps and fans per Fn+Q mode (red: the firmware's curve, full speed while the CPU or GPU is at 80 °C or more until both are back at 75 °C), holds the CPU's long-term power cap at 125 W in red on the charger (`RED_PL1`; the replacement motherboard's controller sets 80 W), keeps power-profiles-daemon in step, runs nvidia-powerd only on the charger, then calls legion-power. Also turns the RTX's HDMI audio on and off with displays plugged into the RTX (`HDMI_AUTO`, signalled by a udev rule) and re-patches Lenovo Vantage's GPU reader after an update (`VANTAGE_PATCH`) |
 | `legion-power` | `/usr/local/bin` | Battery vs charger tuning; stops GPU-polling user services (nvstats) on battery |
 | `legion-system-10-modprobe.conf`, `legion-modules.conf` | `/etc/systemd/system/legion-system.service.d/10-modprobe.conf`, `/etc/modules-load.d/legion.conf` | Loads the `legion_laptop` module at boot and before legion-system |
-| `legion-session` + `legion-session.service` | `~/.local/bin`, `~/.config/systemd/user` | The one per-login service: headset switching (Bluetooth, USB dock, HDMI), call mode, speaker wake, weekly update reminder, repairs its own audio configs, and restarts Steam on the right GPU when the charger is plugged in or out (`STEAM_WATCH`) |
+| `legion-session` + `legion-session.service` | `~/.local/bin`, `~/.config/systemd/user` | The one per-login service: headset switching (Bluetooth, USB dock, HDMI), call mode, speaker wake, weekly update reminder, repairs its own audio configs, restarts Steam on the right GPU when the charger is plugged in or out (`STEAM_WATCH`), runs `gpu-app --auto` when a game or emulator is installed (`MENU_WATCH`), and runs the keyboard lighting, OpenRGB and keyfx, starting them again if they stop (`KEYBOARD`) |
 | `gpu-run`, `game-gpu`, `steam-gpu`, `gpu-app` | `~/.local/bin` | Start an app on the RTX on the charger, Intel on battery (`gpu-run --which` shows which); `game-gpu` and `steam-gpu` also turn MangoHud on, for games only |
-| `gpu-app-auto.path/.service` | `~/.config/systemd/user` | Not a running program: systemd watches the app-menu folders and runs `gpu-app --auto` once when a game or emulator is installed, updated or removed |
 | `ntfs-autofix.sh` | `/usr/local/sbin` | Repairs a dirty NTFS data drive at boot so it still mounts (`--install` sets up its boot service) |
 
 Also needed: `legiond` and `legiond-onresume` from LenovoLegionLinux on (with `fan_control=false`), `legiond-cpuset.timer` off,
@@ -559,7 +558,6 @@ sudo pacman -Rns alsa-tools noisetorch
 ```bash
 sudo systemctl enable --now cups-browsed.service
 sudo systemctl enable --now legion-system.service
-sudo systemctl enable --now rtx-hdmi-auto.service
 sudo systemctl enable --now vantaged.service
 ```
 

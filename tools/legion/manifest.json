@@ -73,18 +73,6 @@
       "dest": "~/.local/bin/steam-gpu",
       "mode": "755",
       "root": false
-    },
-    {
-      "src": "gpu-app-auto.path",
-      "dest": "~/.config/systemd/user/gpu-app-auto.path",
-      "mode": "644",
-      "root": false
-    },
-    {
-      "src": "gpu-app-auto.service",
-      "dest": "~/.config/systemd/user/gpu-app-auto.service",
-      "mode": "644",
-      "root": false
     }
   ],
   "enable": [
@@ -97,8 +85,7 @@
     "nvidia-powerd.service"
   ],
   "enable_user": [
-    "legion-session.service",
-    "gpu-app-auto.path"
+    "legion-session.service"
   ],
   "packages": [
     "power-profiles-daemon",
