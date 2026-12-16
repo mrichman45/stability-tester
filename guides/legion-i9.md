@@ -294,16 +294,15 @@ the *Legion services* check reports anything missing, switched off or edited sin
 
 | File | Where it goes | What it does |
 |---|---|---|
-| `legion-system` + `legion-system.service` | `/usr/local/bin`, `/etc/systemd/system` | Root service: wakes the RTX, sets CPU speed caps and fans per Fn+Q mode (red: the firmware's curve, full speed while the CPU or GPU is at 80 °C or more until both are back at 75 °C), keeps power-profiles-daemon in step, runs nvidia-powerd only on the charger, then calls legion-power |
-| `legion-red-limits` + `legion-red-limits.service` | `/usr/local/bin`, `/etc/systemd/system` | Red mode on the charger: keeps the CPU's long-term power cap at 125 W (the replacement motherboard's controller sets 80 W); puts the controller's value back in other modes or on battery |
+| `legion-system` + `legion-system.service` | `/usr/local/bin`, `/etc/systemd/system` | The one root service: wakes the RTX, sets CPU speed caps and fans per Fn+Q mode (red: the firmware's curve, full speed while the CPU or GPU is at 80 °C or more until both are back at 75 °C), holds the CPU's long-term power cap at 125 W in red on the charger (`RED_PL1`; the replacement motherboard's controller sets 80 W), keeps power-profiles-daemon in step, runs nvidia-powerd only on the charger, then calls legion-power |
 | `legion-power` | `/usr/local/bin` | Battery vs charger tuning; stops GPU-polling user services (nvstats) on battery |
 | `legion-system-10-modprobe.conf`, `legion-modules.conf` | `/etc/systemd/system/legion-system.service.d/10-modprobe.conf`, `/etc/modules-load.d/legion.conf` | Loads the `legion_laptop` module at boot and before legion-system |
-| `legion-session` + `legion-session.service` | `~/.local/bin`, `~/.config/systemd/user` | Per-login: headset switching (Bluetooth, USB dock, HDMI), call mode, speaker wake, weekly update reminder, repairs its own audio configs |
+| `legion-session` + `legion-session.service` | `~/.local/bin`, `~/.config/systemd/user` | The one per-login service: headset switching (Bluetooth, USB dock, HDMI), call mode, speaker wake, weekly update reminder, repairs its own audio configs, and restarts Steam on the right GPU when the charger is plugged in or out (`STEAM_WATCH`) |
 | `gpu-run`, `game-gpu`, `steam-gpu`, `gpu-app` | `~/.local/bin` | Start an app on the RTX on the charger, Intel on battery (`gpu-run --which` shows which); `game-gpu` and `steam-gpu` also turn MangoHud on, for games only |
-| `steam-power-watch` + `steam-power-watch.service`, `gpu-app-auto.path/.service` | `~/.local/bin`, `~/.config/systemd/user` | Re-route Steam and newly installed games when power or the app menu changes |
+| `gpu-app-auto.path/.service` | `~/.config/systemd/user` | Not a running program: systemd watches the app-menu folders and runs `gpu-app --auto` once when a game or emulator is installed, updated or removed |
 | `ntfs-autofix.sh` | `/usr/local/sbin` | Repairs a dirty NTFS data drive at boot so it still mounts (`--install` sets up its boot service) |
 
-Also needed: `legion-red-limits` on, `legiond` and `legiond-onresume` from LenovoLegionLinux on (with `fan_control=false`), `legiond-cpuset.timer` off,
+Also needed: `legiond` and `legiond-onresume` from LenovoLegionLinux on (with `fan_control=false`), `legiond-cpuset.timer` off,
 `nvidia-powerd` not enabled at boot (legion-system starts it on the charger).
 
 Check they're running:
@@ -347,7 +346,7 @@ If the page disappears after a big KDE update, run `makepkg -sif` in `~/.local/s
 The Intel graphics drives the screen. The [custom services](#legion-services) decide when the RTX is used:
 **on the charger, games go to the RTX; on battery, everything stays on Intel** (so the RTX can power down).
 - **Steam** always starts through `steam-gpu`, so Proton and other Vulkan games follow that rule by
-  themselves. `steam-power-watch` restarts Steam when you plug the charger in or out.
+  themselves. `legion-session` restarts Steam when you plug the charger in or out.
 - **Heroic, Eden and newly installed games** are routed the same way (`game-gpu`, `gpu-app`).
 - Anything else (an older OpenGL game, a launcher): start it with `gpu-run <program>`, or in Steam set
   **Properties** → **Launch Options** to `gpu-run %command%`.
@@ -559,7 +558,6 @@ sudo pacman -Rns alsa-tools noisetorch
 **Services**
 ```bash
 sudo systemctl enable --now cups-browsed.service
-sudo systemctl enable --now legion-red-limits.service
 sudo systemctl enable --now legion-system.service
 sudo systemctl enable --now rtx-hdmi-auto.service
 sudo systemctl enable --now vantaged.service
