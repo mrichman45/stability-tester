@@ -9,6 +9,8 @@
 #      Bluetooth headset to call mode and use its mic; back to music mode after the call.
 #   3. weekly update reminder: every 7 days, offer to run paru -Syu
 #   4. self-repair: at start, puts back any missing audio config (noise filter, Dock Mic, USB rule)
+#   5. Steam on the right GPU: when the charger is plugged in or out, restarts Steam (minimized)
+#      on the other GPU once no game is running (was the steam-power-watch service)
 PCI="pci-0000_00_1f.3"
 SPEAKERS="alsa_output.$PCI.analog-stereo"
 CARD="alsa_card.$PCI"
@@ -24,6 +26,7 @@ CALL_PROFILE="headset-head-unit"                     # LC3-SWB on the Buds3 Pro;
 MUSIC_PROFILE="a2dp-sink"
 UPDATE_DAYS=7
 HEAL_CONFIGS=yes                                     # no = never write audio configs back
+STEAM_WATCH=yes                                      # no = never restart Steam when the charger changes
 STATE="${XDG_STATE_HOME:-$HOME/.local/state}/legion-session"
 STAMP="$STATE/last-update"
 AUTO_FLAG="$STATE/auto-call"                         # present while call mode was switched on automatically
@@ -343,6 +346,28 @@ update_loop() {
   done
 }
 
+# ---------- 5. Steam on the right GPU (was steam-power-watch) ----------
+steam_watch() {  # a running game is never interrupted: Steam switches when you quit it
+  local cfg="$HOME/.config/gpu-mode-steam" warned="" want have i
+  while sleep 5; do
+    pgrep -x steam >/dev/null || { warned=""; continue; }
+    want=$("$HOME/.local/bin/gpu-run" --which)
+    have=$(cat "$cfg" 2>/dev/null)
+    [[ $want == "$have" ]] && { warned=""; continue; }
+    if pgrep -f 'SteamLaunch AppId=' >/dev/null; then
+      [[ -n $warned ]] || notify-send -a Steam -i steam "Steam GPU" "A game is running on the $have GPU. Steam switches to $want when you quit it." 2>/dev/null
+      warned=1; continue
+    fi
+    notify-send -a Steam -i steam "Steam GPU" "Restarting Steam on the $want GPU." 2>/dev/null
+    log "restarting Steam on the $want GPU (was $have)"
+    /usr/bin/steam -shutdown >/dev/null 2>&1
+    i=0; while pgrep -x steam >/dev/null && (( i < 30 )); do sleep 1; i=$((i + 1)); done
+    pgrep -x steam >/dev/null && continue
+    systemd-run --user --collect --quiet "$HOME/.local/bin/steam-gpu" -silent
+    warned=""; sleep 15
+  done
+}
+
 # ---------- 4. self-repair: put back missing audio configs ----------
 # Only writes a file that's missing (your edits are kept); a file renamed to .off counts as "off on purpose".
 PWC="$HOME/.config/pipewire/pipewire.conf.d"
@@ -471,5 +496,6 @@ ensure_configs() {
 rm -f "$AUTO_FLAG"
 ensure_configs
 [[ -f $MIC_OFF ]] && { pactl suspend-source "$BUILTIN_MIC" 0 2>/dev/null; rm -f "$MIC_OFF"; }   # fresh start: mic on
+[[ $STEAM_WATCH == yes ]] && steam_watch &
 update_loop &
 audio_loop          # if PipeWire restarts, this ends and systemd restarts the whole service

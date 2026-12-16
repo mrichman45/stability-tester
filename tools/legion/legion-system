@@ -3,8 +3,10 @@
 #   1. wakes the RTX in Dynamic Graphics mode, at boot and after sleep
 #   2. matches CPU speed and fans to the Fn+Q power mode:
 #        quiet (low-power) -> turbo off, QUIET_CAP,    stock fans
-#        balanced          -> turbo on,  BALANCED_CAP, stock fans (the balanced curve from legiond)
-#        performance       -> turbo on,  full speed,   fans unlocked, following the fan curve
+#        balanced          -> turbo on,  BALANCED_CAP, the firmware's fan curve
+#        performance       -> turbo on,  full speed,   the firmware's fan curve, full speed while hot
+#                             (BOOST_ON/BOOST_OFF); on the charger the CPU's long-term power cap
+#                             is held at RED_PL1 (was the legion-red-limits service)
 #        custom            -> turbo on,  full speed,   fans unlocked, following the fan curve
 #   3. tells power-profiles-daemon the same mode, so EPP follows Fn+Q:
 #        quiet -> power-saver, balanced -> balanced, performance and custom -> performance on
@@ -27,6 +29,7 @@ PERF_FULLSPEED=no      # yes = performance runs the fans at full speed all the t
 PERF_BOOST=yes         # yes = in performance, run the fans at full speed only while hot
 BOOST_ON=80           # °C, CPU or GPU, that switches the boost on
 BOOST_OFF=75           # °C that both must be back at before it switches off
+RED_PL1=125            # W: CPU long-term power cap in red mode on the charger (0 = leave the controller's value)
 SYNC_PROFILE=yes       # no = leave power-profiles-daemon alone (back to launch options)
 POWERD_ON_AC=yes       # no = leave nvidia-powerd to systemd (re-enable the unit if you set this)
 TUNABLES=yes           # no = skip legion-power (device runtime PM etc. on battery)
@@ -163,6 +166,21 @@ check_boost() {  # red mode only: fans to full speed at BOOST_ON, back to the fi
   fi
 }
 
+check_pl1() {  # red mode on the charger: hold the CPU's long-term cap at RED_PL1 (the new board's controller sets 80 W)
+  pl1_path="$SYS/class/powercap/intel-rapl-mmio:0/constraint_0_power_limit_uw"
+  [ "${RED_PL1:-0}" -gt 0 ] && [ -e "$pl1_path" ] || return 0
+  pl1_want=$((RED_PL1 * 1000000)); pl1_have=$(cat "$pl1_path" 2>/dev/null || echo 0)
+  if [ "$cur" = performance ] && [ "$ac" = ac ]; then
+    if [ "$pl1_have" -lt "$pl1_want" ]; then
+      pl1_orig=$pl1_have
+      { echo "$pl1_want" > "$pl1_path"; } 2>/dev/null && log "red on AC: long-term cap $((pl1_have / 1000000)) W -> $RED_PL1 W"
+    fi
+  elif [ -n "$pl1_orig" ]; then   # put the controller's value back, unless it already set its own
+    [ "$pl1_have" = "$pl1_want" ] && { echo "$pl1_orig" > "$pl1_path"; } 2>/dev/null && log "left red/AC: long-term cap back to $((pl1_orig / 1000000)) W"
+    pl1_orig=""
+  fi
+}
+
 apply_mode() {  # returns 1 if the firmware refused the turbo setting (caller retries soon)
   case "$1" in
     quiet|low-power) turbo_off=1; cap=$QUIET_CAP;    set_fans 0 0 ;;
@@ -187,6 +205,7 @@ apply_mode() {  # returns 1 if the firmware refused the turbo setting (caller re
 wait_legion
 wake_dgpu_if_needed
 boost=0
+pl1_orig=""
 lasttune=""
 cur=$(cat "$PROFILE" 2>/dev/null); apply_mode "$cur"; last=$cur
 if on_ac; then lastac=ac; else lastac=battery; fi
@@ -207,6 +226,7 @@ while true; do
   if [ "$cur" != "$last" ] || [ "$ac" != "$lastac" ]; then   # firmware finishes switching, re-read
     sleep "$SETTLE"; cur=$(cat "$PROFILE" 2>/dev/null)
   fi
+  check_pl1
   check_boost
   if [ "$cur" != "$last" ] || [ "$ac" != "$lastac" ] || [ "$n" -ge 15 ] || [ "$retry" -gt 0 ]; then
     [ "$cur" != "$last" ] && log "mode=$cur"

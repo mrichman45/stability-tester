@@ -209,7 +209,6 @@
       ],
       "services": [
         "cups-browsed.service",
-        "legion-red-limits.service",
         "legion-system.service",
         "rtx-hdmi-auto.service",
         "vantaged.service"
