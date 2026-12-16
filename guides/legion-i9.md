@@ -583,6 +583,13 @@ Entries below are added automatically by Checkup when a problem it found has bee
 
 <!-- checkup:fix-log -->
 
+### 2026-12-16 · Lenovo Legion i9 · Legion services (power, audio, GPU)
+- **Problem:** Not installed: legion-red-limits, legion-red-limits.service, steam-power-watch, steam-power-watch.service; your services off: steam-power-watch.service. 2 other file(s) were edited on this laptop and are left alone.
+- **Fix:** Fixed outside Checkup
+- **More:** [Legion services (power, audio, GPU)](#legion-services)
+
+
+
 ### 2026-12-16 · Lenovo Legion i9 · System up to date
 - **Problem:** 20 updates available.
 - **Fix:** Updated the system
