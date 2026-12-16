@@ -587,6 +587,27 @@ Entries below are added automatically by Checkup when a problem it found has bee
 
 <!-- checkup:fix-log -->
 
+### 2026-12-16 · Lenovo Legion i9 · System up to date
+- **Problem:** 20 updates available.
+- **Fix:** Updated the system
+- **More:** [System up to date](#reading-an-update-list)
+
+
+
+### 2026-12-16 · Lenovo Legion i9 · Legion services (power, audio, GPU)
+- **Problem:** Edited on this laptop since the repo copy: legion-power, legion-session, gpu-run, game-gpu, steam-gpu. Save them to the repo so a reinstall gets these versions.
+- **Fix:** Saved this laptop's Legion services to the repo
+- **More:** [Legion services (power, audio, GPU)](#legion-services)
+
+
+
+### 2026-12-16 · Lenovo Legion i9 · Bigger NVIDIA shader cache
+- **Problem:** NVIDIA's shader cache is at its small default (zz-shader-cache.conf is missing)
+- **Fix:** Bigger NVIDIA shader cache
+- **More:** [Bigger NVIDIA shader cache](#set-up-this-laptop-the-guide-s-steps)
+
+
+
 ### 2026-12-16 · Lenovo Legion i9 · Games capped at 60 FPS (Shift+F1: 144, then no cap)
 - **Problem:** MangoHud doesn't start with every game, so no cap applies
 - **Fix:** Fixed outside Checkup

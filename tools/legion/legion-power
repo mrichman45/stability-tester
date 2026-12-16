@@ -30,7 +30,7 @@ WRITEBACK=yes    # batch dirty-page writeback on battery, so the SSD wakes less 
 # and measured on this laptop that costs about 18 W - more than everything else here
 # put together. On battery the dGPU is idle anyway, so its telemetry is worth nothing.
 DESKTOP_USER=__USER__
-USER_UNITS="nvstats.service"
+USER_UNITS=""
 
 SKIP_DRIVERS="nvidia nvidia_drm"   # the NVIDIA driver manages its own runtime D3
 
