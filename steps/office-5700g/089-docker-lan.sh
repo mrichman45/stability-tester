@@ -1,4 +1,4 @@
-# title: WinBoat's Windows can reach File Dump and the printer (Docker kept off the home network's addresses)
+# title: WinBoat's Windows can reach File Dump and the printer (Docker kept off the home network's addresses; its logs capped)
 # section: 12. WinBoat: where she works
 # default: on
 # check-as: root

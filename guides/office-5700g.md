@@ -28,7 +28,8 @@ steps already done are skipped.
 
 | Step | Guide section | How |
 |---|---|---|
-| WinBoat's Windows can reach File Dump and the printer (Docker kept off the home network's addresses) | 12. WinBoat: where she works | automatic |
+| Runs for weeks without a restart (kernel updates don't break it, never sleeps) | 16. Updates and staying stable | automatic |
+| WinBoat's Windows can reach File Dump and the printer (Docker kept off the home network's addresses; its logs capped) | 12. WinBoat: where she works | automatic |
 | WinBoat with working USB passthrough | 12. WinBoat: where she works | automatic |
 | Windows in WinBoat is on the home network too (so MF Scan Utility finds the Canon) | 12. WinBoat: where she works | automatic — once Windows is installed in WinBoat, on wired Ethernet, with the WinBoat app closed |
 
@@ -77,6 +78,26 @@ and hands it to QEMU as a second virtio network card (MAC `02:57:42:4C:41:4E`).
 - Linux can't reach Windows on its home-network address (a macvlan limit); WinBoat doesn't use it.
 - If a WinBoat update rewrites its settings and the card disappears, Checkup shows the step as not
   done: quit WinBoat and run **Set up this laptop** (or `winboat-lan setup`) again.
+
+---
+## 16. Updates and staying stable
+
+### Always on
+
+This computer stays on for weeks at a time, so it's set up to keep working between restarts:
+
+- **kernel-modules-hook** keeps the running kernel's modules after a kernel update. Without it, an
+  update deletes them, and anything that loads a module later (a USB stick, WinBoat's network cards)
+  fails until a restart. `linux-modules-cleanup.service` removes the kept copies after the next restart.
+- **`/etc/modules-load.d/winboat.conf`** loads `macvlan`, `macvtap`, `vhost_net` and `tun` at boot, so
+  WinBoat and winboat-lan never need to load them later.
+- **Sleep is masked** (`sleep`, `suspend`, `hibernate`, `hybrid-sleep`): the screens still turn off, but
+  the computer never sleeps, so File Dump, the printer and WinBoat stay connected.
+- **Docker's logs are capped** at 3 × 10 MB per container (`/etc/docker/daemon.json`).
+- **fstrim.timer** trims the SSDs weekly.
+
+Restart after a kernel or graphics update when it's convenient (Checkup's "reboot" check says when one
+is waiting); everything keeps working until then.
 
 ---
 
