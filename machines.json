@@ -107,7 +107,6 @@
         "android-studio",
         "anydesk-bin",
         "catgirldownloaderqt-git",
-        "cemu",
         "cndrvcups-lb-bin",
         "galaxybudsclient-bin",
         "kando-bin",
@@ -219,6 +218,7 @@
         "nopasswdlogin"
       ],
       "flatpaks": [
+        "info.cemu.Cemu",
         "org.vinegarhq.Sober"
       ],
       "notes": [
