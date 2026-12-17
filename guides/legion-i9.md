@@ -515,7 +515,6 @@ paru -S --needed android-sdk-cmdline-tools-latest
 paru -S --needed android-studio
 paru -S --needed anydesk-bin
 paru -S --needed catgirldownloaderqt-git
-paru -S --needed cemu
 paru -S --needed cndrvcups-lb-bin
 paru -S --needed galaxybudsclient-bin
 paru -S --needed kando-bin
@@ -546,6 +545,7 @@ paru -S --needed whatauri-git
 
 **Flatpak apps**
 ```bash
+flatpak install -y flathub info.cemu.Cemu
 flatpak install -y flathub org.vinegarhq.Sober
 ```
 
