@@ -381,7 +381,8 @@ driver, and the app is the panel widget opened as a window (`plasmawindowed org.
 
 | DSX feature | In Pad Control |
 |---|---|
-| Connection and battery | panel widget (badge: blue = DualSense mode, green = Xbox mode), low-battery notification |
+| Several controllers | up to 4 at once, as players 1–4: each gets its player number on the lights, its own lightbar colour (blue, red, green, pink) and its own virtual Xbox controller |
+| Connection and battery | panel widget shows every controller's battery (badge: blue = DualSense mode, green = Xbox mode), low-battery notification per player |
 | Lightbar | colour, brightness, battery-level colour, off |
 | Player LEDs, LED dimming | Lights and mic tab |
 | Mic, mic LED, speaker, volume | Lights and mic tab |
