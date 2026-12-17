@@ -373,6 +373,9 @@ Before buying, check the game on [ProtonDB](https://www.protondb.com) and the
 DSX is Windows-only (it needs Windows controller drivers), so this laptop uses **Pad Control**: a root service
 (`pad-control.service`), an app (**Pad Control** in the menu), a panel widget, and `padctl` in the terminal.
 It works with the DualSense, DualSense Edge and DualShock 4 (lights and triggers are DualSense-only).
+It needs nothing beyond the base system: Python's standard library, the kernel's own interfaces (hidraw, evdev,
+uinput, sysfs) and KDE Plasma. The DualSense output reports follow the layout in the kernel's `hid-playstation`
+driver, and the app is the panel widget opened as a window (`plasmawindowed org.padcontrol.widget`).
 
 | DSX feature | In Pad Control |
 |---|---|
