@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# pad-mode: switch a PlayStation controller (DualSense, DualSense Edge, DualShock 4)
+# between itself and a virtual Xbox 360 controller, using InputPlumber.
+#
+#   pad-mode xbox        games see an Xbox 360 controller
+#   pad-mode dualsense   games see the real controller again
+#   pad-mode toggle      switch between the two
+#   pad-mode status      show the current mode
+#   sudo pad-mode setup  (once) write the Xbox-mode configs for InputPlumber
+#
+# Every boot starts in DualSense mode. Xbox mode survives the controller turning
+# off and on. Steam games don't need this (Steam Input already gives them an Xbox
+# controller); it's for everything else: Heroic, Lutris, emulators, and Steam
+# games with Steam Input turned off.
+set -euo pipefail
+
+SVC=org.shadowblip.InputPlumber
+MGR=/org/shadowblip/InputPlumber/Manager
+SRC=/usr/share/inputplumber/devices
+DST=/etc/inputplumber/devices.d
+PADS="60-ps5_ds_gamepad 60-ps5_ds-edge_gamepad 60-ps4_gamepad"
+
+say() {
+  echo "$1"
+  command -v notify-send >/dev/null && notify-send -a Controller -i input-gaming Controller "$1" 2>/dev/null || true
+}
+need_service() {
+  systemctl is-active -q inputplumber.service ||
+    { say "InputPlumber isn't running: sudo systemctl enable --now inputplumber.service"; exit 1; }
+  ls "$DST"/59-xbox-*.yaml >/dev/null 2>&1 || { say "Run once first: sudo pad-mode setup"; exit 1; }
+}
+managing() {
+  busctl --system get-property "$SVC" "$MGR" org.shadowblip.InputManager ManageAllDevices 2>/dev/null | grep -q true
+}
+
+setup() {
+  [ "$(id -u)" -eq 0 ] || { echo "run it with sudo: sudo pad-mode setup" >&2; exit 1; }
+  install -d "$DST"
+  local p out
+  for p in $PADS; do
+    [ -f "$SRC/$p.yaml" ] || { echo "skipping $p (not in this InputPlumber version)"; continue; }
+    out="$DST/59-xbox-${p#60-}.yaml"
+    # Same controller match as InputPlumber's own config, but it shows up as an
+    # Xbox 360 controller. "59" sorts first, so this config claims the controller.
+    awk '
+      /^name:/ { sub(/^name: */, ""); print "name: " $0 " (Xbox mode)"; next }
+      /^target_devices:/ { print; print "  - xb360"; skip=1; next }
+      skip && /^  - / { next }
+      { skip=0; print }
+    ' "$SRC/$p.yaml" > "$out"
+    echo "wrote $out"
+  done
+  systemctl restart inputplumber.service
+}
+
+case "${1:-status}" in
+  setup)     setup ;;
+  xbox)      need_service; inputplumber devices manage-all --enable >/dev/null
+             say "Xbox mode: games see an Xbox 360 controller" ;;
+  dualsense) need_service; inputplumber devices manage-all >/dev/null
+             say "DualSense mode: games see the real controller" ;;
+  toggle)    if managing; then exec "$0" dualsense; else exec "$0" xbox; fi ;;
+  status)    if systemctl is-active -q inputplumber.service && managing; then echo "Xbox mode"
+             else echo "DualSense mode"; fi ;;
+  *) echo "usage: pad-mode xbox | dualsense | toggle | status | setup (with sudo)" >&2; exit 2 ;;
+esac

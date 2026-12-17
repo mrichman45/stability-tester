@@ -271,6 +271,7 @@ WinBoat, and Bottles (Flatpak only). Checkup still tests the ones it can and say
 | Anki starts (software rendering) and plays card audio | Anki | automatic — only when pacman -Q anki &#124;&#124; pacman -Q anki-bin &#124;&#124; pacman -Q anki-qt5 |
 | Gaming stack: Steam, Heroic, Lutris, MangoHud, proton-cachyos, GE-Proton | 6. Gaming | automatic |
 | Bigger NVIDIA shader cache | 6. Gaming | automatic |
+| PlayStation controller can switch to Xbox mode when a game needs it (pad-mode) | 6. Gaming | automatic |
 | Games capped at 60 FPS (Shift+F1: 144, then no cap) | Frame rate cap | automatic |
 | The Convergence: Seamless Co-op or Solo picker | Step 7: Choose Seamless Co-op or Solo each launch | optional (unticked) — only when [ -d ~/Games/ConvergenceER ] |
 | WinBoat with working USB passthrough | 9. WinBoat: Windows apps, with your shares | optional (unticked) |
@@ -365,6 +366,28 @@ Before buying, check the game on [ProtonDB](https://www.protondb.com) and the
 
 - **007 First Light:** Steam Deck Verified, no anti-cheat, plays fine on CachyOS. Known quirk: the resolution
   may not be saved between sessions; set it again in the game's settings.
+
+<a id="controller"></a>
+### PlayStation controller, and Xbox mode when a game needs it (pad-mode)
+
+DSX is Windows-only (it needs Windows controller drivers), so on CachyOS the same jobs are split up:
+
+- **Steam games:** Steam Input already turns the DualSense into an Xbox controller for games that want one,
+  and handles remapping, gyro and per-game layouts (game → Properties → Controller).
+- **Everything else** (Heroic, Lutris, emulators, Steam games with Steam Input off): **pad-mode** switches
+  the controller to a virtual **Xbox 360 controller** through InputPlumber, and back.
+
+| Do this | How |
+|---|---|
+| Xbox mode | menu → **Controller: Xbox / DualSense**, or `pad-mode xbox` |
+| Back to the DualSense | the same menu entry, or `pad-mode dualsense` |
+| Which mode? | `pad-mode status` |
+
+Every boot starts in DualSense mode. Xbox mode survives the controller turning off and on. It works for the
+DualSense, DualSense Edge and DualShock 4 (`sudo pad-mode setup` writes one InputPlumber config for each into
+`/etc/inputplumber/devices.d/59-xbox-*.yaml`; re-run it if a new InputPlumber adds controllers).
+In Xbox mode the touchpad, adaptive triggers and lightbar aren't available; switch back for games that use them.
+For full DualSense haptics and speaker audio in a game, use GE-Proton 11-4 or newer.
 
 <a id="frame-cap"></a>
 ### Frame rate cap: 60, or 144 when you want it
