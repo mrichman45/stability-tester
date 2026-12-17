@@ -1,9 +1,0 @@
-#!/bin/sh
-# pad-mode: shortcut for Pad Control's controller type (see: padctl --help)
-case "${1:-status}" in
-  xbox)      exec padctl mode "${2:-xb360}" ;;
-  dualsense) exec padctl mode native ;;
-  toggle)    exec padctl mode toggle ;;
-  status)    exec padctl status ;;
-  *) echo "usage: pad-mode xbox [xb360|xbox-series|xbox-elite] | dualsense | toggle | status" >&2; exit 2 ;;
-esac

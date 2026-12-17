@@ -370,7 +370,9 @@ Before buying, check the game on [ProtonDB](https://www.protondb.com) and the
 <a id="controller"></a>
 ### PlayStation controller: Pad Control (the DSX replacement)
 
-DSX is Windows-only (it needs Windows controller drivers), so this laptop uses **Pad Control**: a root service
+DSX is Windows-only (it needs Windows controller drivers), so this laptop uses **Pad Control**
+([github.com/mrichman45/pad-control](https://github.com/mrichman45/pad-control), its own repo; Checkup builds
+and installs it from `~/.local/src/pad-control`): a root service
 (`pad-control.service`), an app (**Pad Control** in the menu), a panel widget, and `padctl` in the terminal.
 It works with the DualSense, DualSense Edge and DualShock 4 (lights and triggers are DualSense-only).
 It needs nothing beyond the base system: Python's standard library, the kernel's own interfaces (hidraw, evdev,

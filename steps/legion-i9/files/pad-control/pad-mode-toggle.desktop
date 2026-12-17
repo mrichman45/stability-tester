@@ -1,8 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Controller: Xbox / DualSense
-Comment=Switch the PlayStation controller between Xbox mode and DualSense mode
-Exec=pad-mode toggle
-Icon=input-gaming
-Categories=Game;Utility;
-Terminal=false

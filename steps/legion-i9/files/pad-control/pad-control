@@ -1,3 +1,0 @@
-#!/bin/sh
-# Pad Control settings window: the panel widget, opened as a normal window.
-exec plasmawindowed org.padcontrol.widget "$@"
