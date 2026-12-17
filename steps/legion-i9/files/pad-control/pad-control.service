@@ -1,0 +1,13 @@
+[Unit]
+Description=Pad Control (PlayStation controller service)
+After=systemd-udevd.service
+
+[Service]
+ExecStartPre=-/usr/bin/modprobe uinput
+ExecStart=/usr/local/lib/pad-control/padctld
+Restart=on-failure
+RestartSec=2
+Nice=-5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Pad Control
+GenericName=Controller settings
+Comment=PlayStation controller: lightbar, adaptive triggers, Xbox mode, remaps, gyro, game profiles
+Exec=pad-control
+Icon=input-gaming
+Categories=Game;Settings;HardwareSettings;
+Keywords=dualsense;dualshock;ds4;ps5;controller;gamepad;dsx;xbox;gyro;
+Terminal=false
