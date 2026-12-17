@@ -7,6 +7,8 @@
   padctl trigger left|right|both PRESET     (padctl presets lists them)
   padctl set KEY VALUE              e.g. padctl set emulation.gyro.mode mouse
   padctl get [KEY]
+  padctl profile add NAME steam:APPID|GAME.EXE    save the current settings for a game
+  padctl profile update NAME | delete NAME | list
   padctl power-off                  turn the controller off (Bluetooth)
   padctl reapply                    send every setting to the controller again
 """
@@ -144,7 +146,36 @@ def main(argv):
     if cmd == "get":
         print(json.dumps(get_key(conf, args[0]) if args else conf, indent=2))
         return 0
-    if cmd in ("power-off", "reapply"):
+    if cmd == "profile" and args:
+        profiles = conf.setdefault("profiles", [])
+        sections = ("lightbar", "player_leds", "led_brightness", "mic", "audio", "attenuation", "triggers", "emulation")
+        current = status().get("config") or conf
+        snap = {k: current[k] for k in sections if k in current}
+        if args[0] == "list":
+            for p in profiles:
+                print(p.get("name"), json.dumps(p.get("match", {})))
+            return 0
+        if args[0] == "add" and len(args) == 3:
+            what = args[2]
+            match = {"steam_appid": what[6:]} if what.startswith("steam:") else \
+                    {"steam_appid": what} if what.isdigit() else {"exe": what.lower()}
+            profiles[:] = [p for p in profiles if p.get("name") != args[1]]
+            profiles.append({"name": args[1], "match": match, "settings": snap})
+        elif args[0] == "update" and len(args) == 2:
+            for p in profiles:
+                if p.get("name") == args[1]:
+                    p["settings"] = snap
+        elif args[0] == "delete" and len(args) == 2:
+            profiles[:] = [p for p in profiles if p.get("name") != args[1]]
+        else:
+            print("padctl profile add NAME steam:APPID|GAME.EXE | update NAME | delete NAME | list", file=sys.stderr)
+            return 2
+        save(conf)
+        return 0
+    if cmd in ("power-off", "reapply", "test-trigger"):
+        if cmd == "test-trigger" and args:
+            command(cmd, side=args[0], trigger=get_key(status().get("config") or conf, f"triggers.{args[0]}") or {})
+            return 0
         command(cmd)
         return 0
     print(__doc__.strip(), file=sys.stderr)

@@ -5,7 +5,7 @@ Owns PlayStation controllers (DualSense, DualSense Edge, DualShock 4):
   * status: connected, USB/Bluetooth, battery, charging -> /run/pad-control/status.json
   * output: lightbar (colour / battery colour / off), player LEDs, LED dimming,
     microphone + its LED, speaker + volume, rumble/trigger attenuation, adaptive
-    trigger effects (dualsensectl for DualSense; kernel LEDs for the lightbar)
+    trigger effects (DualSense output reports written to hidraw; kernel LEDs for the lightbar)
   * emulation: hides the real controller and creates a virtual Xbox controller with
     remaps, turbo, stick deadzones and curves, trigger deadzones, gyro aiming (right
     stick or mouse), touchpad mouse, and rumble passed back to the controller
@@ -14,8 +14,12 @@ Owns PlayStation controllers (DualSense, DualSense Edge, DualShock 4):
 
 Settings: /etc/pad-control/config.json (written by the app, the widget and padctl).
 Commands: JSON files dropped into /run/pad-control/cmd/.
+
+Uses only the Python standard library and the kernel's own interfaces (hidraw,
+evdev, uinput, sysfs). The DualSense report layout follows the kernel's
+hid-playstation driver.
 """
-import copy, glob, grp, json, os, pwd, re, selectors, shutil, signal, stat, subprocess, sys, time
+import copy, fcntl, glob, grp, json, os, pwd, re, selectors, signal, stat, struct, subprocess, sys, time, zlib
 
 CONF_DIR = "/etc/pad-control"
 CONF = f"{CONF_DIR}/config.json"
@@ -84,6 +88,279 @@ TRIGGER_PRESETS = {
     "pulse": ["vibration", "0", "4", "20"],
     "engine": ["vibration", "0", "6", "40"],
 }
+
+
+# --- kernel interfaces (linux/input.h, linux/uinput.h, linux/hidraw.h) -------
+EV_SYN, EV_KEY, EV_REL, EV_ABS, EV_FF, EV_UINPUT = 0x00, 0x01, 0x02, 0x03, 0x15, 0x101
+SYN_REPORT, UI_FF_UPLOAD, UI_FF_ERASE, BUS_USB = 0, 1, 2, 3
+BTN_SOUTH, BTN_EAST, BTN_NORTH, BTN_WEST = 0x130, 0x131, 0x133, 0x134
+BTN_TL, BTN_TR, BTN_TL2, BTN_TR2 = 0x136, 0x137, 0x138, 0x139
+BTN_SELECT, BTN_START, BTN_MODE, BTN_THUMBL, BTN_THUMBR = 0x13A, 0x13B, 0x13C, 0x13D, 0x13E
+BTN_A, BTN_B, BTN_X, BTN_Y = 0x130, 0x131, 0x133, 0x134   # xpad naming of the same codes
+BTN_LEFT, BTN_RIGHT, BTN_TOUCH, KEY_MICMUTE = 0x110, 0x111, 0x14A, 248
+ABS_X, ABS_Y, ABS_Z, ABS_RX, ABS_RY, ABS_RZ, ABS_HAT0X, ABS_HAT0Y = 0, 1, 2, 3, 4, 5, 0x10, 0x11
+REL_X, REL_Y = 0, 1
+FF_RUMBLE, FF_PERIODIC, FF_SQUARE, FF_TRIANGLE, FF_SINE, FF_GAIN = 0x50, 0x51, 0x58, 0x59, 0x5A, 0x60
+
+EVIOCGRAB, EVIOCSFF, EVIOCRMFF = 0x40044590, 0x40304580, 0x40044581
+def EVIOCGABS(code): return 0x80184540 + code
+UI_DEV_CREATE, UI_DEV_DESTROY, UI_DEV_SETUP, UI_ABS_SETUP = 0x5501, 0x5502, 0x405C5503, 0x401C5504
+UI_SET_EVBIT, UI_SET_KEYBIT, UI_SET_RELBIT, UI_SET_ABSBIT, UI_SET_FFBIT = 0x40045564, 0x40045565, 0x40045566, 0x40045567, 0x4004556B
+UI_BEGIN_FF_UPLOAD, UI_END_FF_UPLOAD, UI_BEGIN_FF_ERASE, UI_END_FF_ERASE = 0xC06855C8, 0x406855C9, 0xC00C55CA, 0x400C55CB
+def HIDIOCSFEATURE(n): return 0xC0004806 | (n << 16)
+
+EVENT = struct.Struct("llHHi")        # struct input_event (64-bit)
+from collections import namedtuple
+Ev = namedtuple("Ev", "type code value")
+ABSINFO = struct.Struct("6i")          # value, min, max, fuzz, flat, resolution
+FF_HEAD = struct.Struct("HhHHHHH")     # type, id, direction, trigger(button, interval), replay(length, delay)
+FF_EFFECT_SIZE, FF_UNION_OFF = 48, 16
+
+
+def ff_rumble_effect(eid, strong, weak, length):
+    b = bytearray(FF_EFFECT_SIZE)
+    FF_HEAD.pack_into(b, 0, FF_RUMBLE, eid, 0, 0, 0, min(length, 0xFFFF), 0)
+    struct.pack_into("HH", b, FF_UNION_OFF, strong, weak)
+    return b
+
+
+class EvDev:
+    """A /dev/input/event* node."""
+    def __init__(self, path):
+        self.path = path
+        self.fd = os.open(path, os.O_RDWR | os.O_NONBLOCK)
+
+    def grab(self, on=True):
+        fcntl.ioctl(self.fd, EVIOCGRAB, 1 if on else 0)
+
+    def absinfo(self, code):
+        buf = bytearray(ABSINFO.size)
+        fcntl.ioctl(self.fd, EVIOCGABS(code), buf)
+        v, mn, mx, fuzz, flat, res = ABSINFO.unpack(buf)
+        return type("AbsInfo", (), {"value": v, "min": mn, "max": mx, "resolution": res})
+
+    def read(self):
+        try:
+            data = os.read(self.fd, EVENT.size * 64)
+        except BlockingIOError:
+            return []
+        return [Ev(*EVENT.unpack_from(data, i)[2:]) for i in range(0, len(data) - EVENT.size + 1, EVENT.size)]
+
+    def write(self, etype, code, value):
+        os.write(self.fd, EVENT.pack(0, 0, etype, code, value))
+
+    def upload_rumble(self, eid, strong, weak, length):
+        b = ff_rumble_effect(eid, strong, weak, length)
+        fcntl.ioctl(self.fd, EVIOCSFF, b)
+        return FF_HEAD.unpack_from(b, 0)[1]
+
+    def erase_effect(self, eid):
+        fcntl.ioctl(self.fd, EVIOCRMFF, eid)
+
+    def close(self):
+        try:
+            self.grab(False)
+        except OSError:
+            pass
+        os.close(self.fd)
+
+
+class UInput:
+    """A virtual input device made through /dev/uinput."""
+    def __init__(self, name, vendor=0x1, product=0x1, keys=(), rels=(), abs_=(), ff=(), ff_max=0):
+        self.fd = os.open("/dev/uinput", os.O_RDWR | os.O_NONBLOCK)
+        for ev, codes, op in ((EV_KEY, keys, UI_SET_KEYBIT), (EV_REL, rels, UI_SET_RELBIT),
+                              (EV_ABS, [a[0] for a in abs_], UI_SET_ABSBIT), (EV_FF, ff, UI_SET_FFBIT)):
+            if codes:
+                fcntl.ioctl(self.fd, UI_SET_EVBIT, ev)
+                for c in codes:
+                    fcntl.ioctl(self.fd, op, c)
+        for code, mn, mx, fuzz, flat in abs_:
+            fcntl.ioctl(self.fd, UI_ABS_SETUP, struct.pack("Hxx6i", code, 0, mn, mx, fuzz, flat, 0))
+        setup = struct.pack("HHHH80sI", BUS_USB, vendor, product, 0x110, name.encode()[:79], ff_max)
+        fcntl.ioctl(self.fd, UI_DEV_SETUP, setup)
+        fcntl.ioctl(self.fd, UI_DEV_CREATE)
+
+    def write(self, etype, code, value):
+        os.write(self.fd, EVENT.pack(0, 0, etype, code, value))
+
+    def syn(self):
+        self.write(EV_SYN, SYN_REPORT, 0)
+
+    def read(self):
+        try:
+            data = os.read(self.fd, EVENT.size * 64)
+        except BlockingIOError:
+            return []
+        return [Ev(*EVENT.unpack_from(data, i)[2:]) for i in range(0, len(data) - EVENT.size + 1, EVENT.size)]
+
+    def begin_upload(self, request_id):
+        buf = bytearray(104)
+        struct.pack_into("Ii", buf, 0, request_id, 0)
+        fcntl.ioctl(self.fd, UI_BEGIN_FF_UPLOAD, buf)
+        return buf
+
+    def end_upload(self, buf, retval):
+        struct.pack_into("i", buf, 4, retval)
+        fcntl.ioctl(self.fd, UI_END_FF_UPLOAD, bytes(buf))
+
+    def begin_erase(self, request_id):
+        buf = bytearray(struct.pack("IiI", request_id, 0, 0))
+        fcntl.ioctl(self.fd, UI_BEGIN_FF_ERASE, buf)
+        return buf
+
+    def end_erase(self, buf, retval):
+        struct.pack_into("i", buf, 4, retval)
+        fcntl.ioctl(self.fd, UI_END_FF_ERASE, bytes(buf))
+
+    def close(self):
+        try:
+            fcntl.ioctl(self.fd, UI_DEV_DESTROY)
+        finally:
+            os.close(self.fd)
+
+
+# --- DualSense output reports (layout from the kernel's hid-playstation) -------
+# common block (47 bytes): valid_flag0, valid_flag1, motor_right, motor_left,
+# headphone_volume, speaker_volume, mic_volume, audio_flags, mute_button_led,
+# power_save_control, right trigger (mode + 10), left trigger (mode + 10),
+# host_timestamp(4), reduce_motor_power, audio_flags2, valid_flag2,
+# haptics_flags, reserved, lightbar_setup, led_brightness, player_leds, r, g, b
+C_VF0, C_VF1, C_HP_VOL, C_SPK_VOL, C_AUDIO, C_MUTE_LED, C_POWER_SAVE = 0, 1, 4, 5, 7, 8, 9
+C_RTRIG, C_LTRIG, C_REDUCE_POWER, C_VF2 = 10, 21, 36, 38
+C_LIGHTBAR_SETUP, C_LED_BRIGHTNESS, C_PLAYER_LEDS = 41, 42, 43
+TRIG_OFF, TRIG_FEEDBACK, TRIG_BOW, TRIG_GALLOPING, TRIG_WEAPON, TRIG_VIBRATION, TRIG_MACHINE = 0x05, 0x21, 0x22, 0x23, 0x25, 0x26, 0x27
+PLAYER_PATTERNS = [0, 0x04, 0x0A, 0x15, 0x1B, 0x1F, 0x11, 0x0E]
+
+
+def zones(*pos):
+    z = 0
+    for p in pos:
+        z |= 1 << p
+    return [z & 0xFF, (z >> 8) & 0xFF]
+
+
+def strength_array(strengths, frequency=0):
+    sz, act = 0, 0
+    for i, s in enumerate(strengths):
+        if not 0 <= s <= 8:
+            raise ValueError("strengths must be 0-8")
+        if s:
+            sz |= ((s - 1) & 7) << (3 * i)
+            act |= 1 << i
+    return [act & 0xFF, act >> 8, sz & 0xFF, (sz >> 8) & 0xFF, (sz >> 16) & 0xFF, (sz >> 24) & 0xFF, 0, 0, frequency]
+
+
+def trigger_bytes(effect, p):
+    """(mode, 9 params) for an effect name and its parameters (dualsensectl-compatible values)."""
+    p = [int(x) for x in p]
+    if effect == "off":
+        return TRIG_OFF, [0] * 9
+    if effect == "feedback":
+        pos, st = p
+        if not (0 <= pos <= 9 and 1 <= st <= 8):
+            raise ValueError("feedback: POSITION 0-9, STRENGTH 1-8")
+        return TRIG_FEEDBACK, strength_array([0] * pos + [st] * (10 - pos))
+    if effect == "weapon":
+        a, b, st = p
+        if not (2 <= a <= 7 and a + 1 <= b <= 8 and 1 <= st <= 8):
+            raise ValueError("weapon: START 2-7, STOP START+1-8, STRENGTH 1-8")
+        return TRIG_WEAPON, zones(a, b) + [st - 1] + [0] * 6
+    if effect == "bow":
+        a, b, st, snap = p
+        if not (1 <= a <= 8 and a + 1 <= b <= 8 and 1 <= st <= 8 and 1 <= snap <= 8):
+            raise ValueError("bow: START 1-8, STOP START+1-8, STRENGTH 1-8, SNAP 1-8")
+        return TRIG_BOW, zones(a, b) + [((st - 1) & 7) | (((snap - 1) & 7) << 3)] + [0] * 6
+    if effect == "galloping":
+        a, b, f1, f2, freq = p
+        if not (0 <= a <= 8 and a + 1 <= b <= 9 and 0 <= f1 <= 6 and f1 + 1 <= f2 <= 7 and 1 <= freq <= 255):
+            raise ValueError("galloping: START 0-8, STOP START+1-9, FOOT1 0-6, FOOT2 FOOT1+1-7, FREQUENCY 1-255")
+        return TRIG_GALLOPING, zones(a, b) + [(f2 & 7) | ((f1 & 7) << 3), freq] + [0] * 5
+    if effect == "machine":
+        a, b, sa, sb, freq, period = p
+        if not (1 <= a <= 8 and a + 1 <= b <= 9 and 0 <= sa <= 7 and 0 <= sb <= 7):
+            raise ValueError("machine: START 1-8, STOP START+1-9, STRENGTH_A 0-7, STRENGTH_B 0-7, FREQUENCY, PERIOD")
+        return TRIG_MACHINE, zones(a, b) + [(sa & 7) | ((sb & 7) << 3), freq & 0xFF, period & 0xFF] + [0] * 4
+    if effect == "vibration":
+        pos, amp, freq = p
+        if not (0 <= pos <= 9 and 1 <= amp <= 8 and 1 <= freq <= 255):
+            raise ValueError("vibration: POSITION 0-9, AMPLITUDE 1-8, FREQUENCY 1-255")
+        return TRIG_VIBRATION, strength_array([0] * pos + [amp] * (10 - pos), freq)
+    if effect == "feedback-raw":
+        return TRIG_FEEDBACK, strength_array(p[:10])
+    if effect == "vibration-raw":
+        return TRIG_VIBRATION, strength_array(p[:10], p[10] if len(p) > 10 else 0)
+    raise ValueError(f"unknown trigger effect {effect}")
+
+
+class DualSense:
+    """Writes output reports to a DualSense (or Edge) through its hidraw node."""
+    def __init__(self, hidraw, bluetooth):
+        self.hidraw, self.bt, self.seq = hidraw, bluetooth, 0
+
+    def send(self, common):
+        assert len(common) == 47
+        if self.bt:
+            rep = bytearray(78)
+            rep[0], rep[1], rep[2] = 0x31, (self.seq & 0x0F) << 4, 0x10
+            self.seq = (self.seq + 1) % 16
+            rep[3:3 + 47] = common
+            struct.pack_into("<I", rep, 74, zlib.crc32(bytes([0xA2]) + bytes(rep[:74])) & 0xFFFFFFFF)
+        else:
+            rep = bytearray(63)
+            rep[0] = 0x02
+            rep[1:1 + 47] = common
+        fd = os.open(self.hidraw, os.O_RDWR | os.O_NONBLOCK)
+        try:
+            os.write(fd, bytes(rep))
+        finally:
+            os.close(fd)
+
+    def do(self, what, *args):
+        c = bytearray(47)
+        if what == "led-brightness":
+            c[C_VF2], c[C_LED_BRIGHTNESS] = 0x01, max(0, min(2, int(args[0])))
+        elif what == "player-leds":
+            c[C_VF1], c[C_PLAYER_LEDS] = 0x10, PLAYER_PATTERNS[max(0, min(7, int(args[0])))]
+        elif what == "microphone":
+            c[C_VF1] = 0x02
+            c[C_POWER_SAVE] = 0 if args[0] == "on" else 0x10
+        elif what == "microphone-led":
+            c[C_VF1], c[C_MUTE_LED] = 0x01, {"off": 0, "on": 1, "pulse": 2}[args[0]]
+        elif what == "speaker":
+            c[C_VF0], c[C_AUDIO] = 0x80, {"internal": 3, "headphone": 0, "both": 2}[args[0]] << 4
+        elif what == "volume":
+            v = max(0, min(255, int(args[0])))
+            c[C_VF0], c[C_HP_VOL], c[C_SPK_VOL] = 0x10 | 0x20, v * 0x7F // 255, v * 0x64 // 255
+        elif what == "attenuation":
+            c[C_VF1], c[C_REDUCE_POWER] = 0x40, (int(args[0]) & 7) | ((int(args[1]) & 7) << 4)
+        elif what == "lightbar":
+            r, g, b, br = (int(x) for x in args)
+            c[C_VF1] = 0x04
+            c[44], c[45], c[46] = br * r // 255, br * g // 255, br * b // 255
+        elif what == "trigger":
+            side, effect, params = args[0], args[1], args[2:]
+            mode, p = trigger_bytes(effect, params)
+            for s, off, flag in (("right", C_RTRIG, 0x04), ("left", C_LTRIG, 0x08)):
+                if side in (s, "both"):
+                    c[C_VF0] |= flag
+                    c[off] = mode
+                    c[off + 1:off + 10] = bytes(p)
+        else:
+            raise ValueError(what)
+        self.send(c)
+
+    def power_off(self):
+        buf = bytearray(47)
+        buf[0], buf[1] = 0x08, 0x02
+        if self.bt:
+            struct.pack_into("<I", buf, 43, zlib.crc32(bytes([0x53]) + bytes(buf[:43])) & 0xFFFFFFFF)
+        fd = os.open(self.hidraw, os.O_RDWR)
+        try:
+            fcntl.ioctl(fd, HIDIOCSFEATURE(len(buf)), buf)
+        finally:
+            os.close(fd)
+
 
 def deep_merge(base, over):
     out = copy.deepcopy(base)
@@ -189,15 +466,22 @@ def battery_colour(pct):
         return [255, 220, 0]
     return [0, 255, 60]
 
+_DS = {}
+
+def dualsense(c):
+    key = (c["hidraw"], c["bus"])
+    if key not in _DS:
+        _DS.clear()
+        _DS[key] = DualSense(c["hidraw"], c["bus"] == "bluetooth")
+    return _DS[key]
+
 def dsctl(c, *args):
-    cmd = ["dualsensectl"] + (["-d", c["serial"]] if c.get("serial") else []) + [str(a) for a in args]
+    """Send one setting to a DualSense (same commands as dualsensectl)."""
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
-        if r.returncode:
-            log("dualsensectl", " ".join(cmd[1:]), "->", (r.stderr or r.stdout).strip())
-        return r.returncode == 0
-    except (OSError, subprocess.TimeoutExpired) as e:
-        log("dualsensectl failed:", e)
+        dualsense(c).do(*[a if isinstance(a, int) else str(a) for a in args])
+        return True
+    except (OSError, ValueError, KeyError, IndexError) as e:
+        log("output", " ".join(str(a) for a in args), "->", e)
         return False
 
 def set_sysfs_lightbar(c, rgb, brightness):
@@ -260,40 +544,37 @@ def shape_trigger(v, dz, digital):
     return 1.0 if digital and v > 0.1 else v
 
 
+CODES = type("Codes", (), {k: v for k, v in dict(globals()).items() if k.isupper() and isinstance(v, int)})
+
+
 class Emulator:
     """Grabs the real controller's evdev nodes and drives a virtual Xbox controller."""
 
     def __init__(self, c, target, emu_cfg):
-        import evdev
-        from evdev import ecodes as e
-        self.ev, self.e = evdev, e
+        self.e = CODES
         self.c, self.cfg = c, emu_cfg
         vid, pid, name = TARGETS[target]
         self.devs, self.hidden = {}, []
         for kind in ("gamepad", "motion", "touchpad"):
             if kind in c["events"]:
-                d = evdev.InputDevice(c["events"][kind])
+                d = EvDev(c["events"][kind])
                 d.grab()
                 self.devs[kind] = d
         self.pad = self.devs["gamepad"]
         self.motion_res = 1.0
         if "motion" in self.devs:
-            info = self.devs["motion"].absinfo(e.ABS_RX)
+            info = self.devs["motion"].absinfo(ABS_RX)
             self.motion_res = float(info.resolution or 1)
-        self.abs_in = {code: self.pad.absinfo(code) for code in (e.ABS_X, e.ABS_Y, e.ABS_RX, e.ABS_RY, e.ABS_Z, e.ABS_RZ)}
-        A = evdev.AbsInfo
-        caps = {
-            e.EV_KEY: [e.BTN_A, e.BTN_B, e.BTN_X, e.BTN_Y, e.BTN_TL, e.BTN_TR, e.BTN_SELECT,
-                       e.BTN_START, e.BTN_MODE, e.BTN_THUMBL, e.BTN_THUMBR],
-            e.EV_ABS: [(e.ABS_X, A(0, -32768, 32767, 16, 128, 0)), (e.ABS_Y, A(0, -32768, 32767, 16, 128, 0)),
-                       (e.ABS_RX, A(0, -32768, 32767, 16, 128, 0)), (e.ABS_RY, A(0, -32768, 32767, 16, 128, 0)),
-                       (e.ABS_Z, A(0, 0, 255, 0, 0, 0)), (e.ABS_RZ, A(0, 0, 255, 0, 0, 0)),
-                       (e.ABS_HAT0X, A(0, -1, 1, 0, 0, 0)), (e.ABS_HAT0Y, A(0, -1, 1, 0, 0, 0))],
-            e.EV_FF: [e.FF_RUMBLE, e.FF_PERIODIC, e.FF_SQUARE, e.FF_TRIANGLE, e.FF_SINE, e.FF_GAIN],
-        }
-        self.ui = evdev.UInput(caps, name=name, vendor=vid, product=pid, version=0x0110, bustype=e.BUS_USB, max_effects=16)
-        self.mouse = evdev.UInput({e.EV_KEY: [e.BTN_LEFT, e.BTN_RIGHT],
-                                   e.EV_REL: [e.REL_X, e.REL_Y]}, name="Pad Control mouse")
+        self.abs_in = {code: self.pad.absinfo(code) for code in (ABS_X, ABS_Y, ABS_RX, ABS_RY, ABS_Z, ABS_RZ)}
+        stick = (-32768, 32767, 16, 128)
+        self.ui = UInput(name, vid, pid,
+                         keys=[BTN_A, BTN_B, BTN_X, BTN_Y, BTN_TL, BTN_TR, BTN_SELECT, BTN_START,
+                               BTN_MODE, BTN_THUMBL, BTN_THUMBR],
+                         abs_=[(ABS_X, *stick), (ABS_Y, *stick), (ABS_RX, *stick), (ABS_RY, *stick),
+                               (ABS_Z, 0, 255, 0, 0), (ABS_RZ, 0, 255, 0, 0),
+                               (ABS_HAT0X, -1, 1, 0, 0), (ABS_HAT0Y, -1, 1, 0, 0)],
+                         ff=[FF_RUMBLE, FF_PERIODIC, FF_SQUARE, FF_TRIANGLE, FF_SINE, FF_GAIN], ff_max=16)
+        self.mouse = UInput("Pad Control mouse", keys=[BTN_LEFT, BTN_RIGHT], rels=[REL_X, REL_Y])
         self.hide_hidraw()
         self.state = {b: False for b in BUTTONS}
         self.sticks = {"lx": 0.0, "ly": 0.0, "rx": 0.0, "ry": 0.0}
@@ -314,15 +595,13 @@ class Emulator:
             try:
                 st = os.stat(node)
                 self.hidden.append((node, stat.S_IMODE(st.st_mode)))
-                os.chmod(node, 0o600)
-                subprocess.run(["setfacl", "-b", node], capture_output=True)
+                os.chmod(node, 0o600)   # group bits 0 = ACL mask 0: users (Steam, SDL) lose access
             except OSError:
                 pass
 
     def stop(self):
         for d in self.devs.values():
             try:
-                d.ungrab()
                 d.close()
             except OSError:
                 pass
@@ -331,7 +610,6 @@ class Emulator:
                 os.chmod(node, mode)
             except OSError:
                 pass
-        subprocess.run(["udevadm", "trigger", "--action=change", "--subsystem-match=hidraw"], capture_output=True)
         for u in (self.ui, self.mouse):
             try:
                 u.close()
@@ -514,39 +792,33 @@ class Emulator:
 
     # -- rumble from the game back to the controller
     def handle_ff(self):
-        e, ff = self.e, self.ev.ff
+        e = self.e
         for event in self.ui.read():
-            if event.type == e.EV_UINPUT and event.code == e.UI_FF_UPLOAD:
-                up = self.ui.begin_upload(event.value)
-                up.retval = 0
+            if event.type == EV_UINPUT and event.code == UI_FF_UPLOAD:
+                buf = self.ui.begin_upload(event.value)
+                etype, eid, _, _, _, length, _ = FF_HEAD.unpack_from(buf, 8)
+                if etype == FF_RUMBLE:
+                    strong, weak = struct.unpack_from("HH", buf, 8 + FF_UNION_OFF)
+                else:   # periodic and other effects: a medium rumble
+                    strong = weak = 0x6000
                 try:
-                    eff = up.effect
-                    if eff.type == e.FF_RUMBLE:
-                        r = eff.u.ff_rumble_effect
-                        strong, weak = r.strong_magnitude, r.weak_magnitude
-                    else:
-                        strong = weak = 0x6000
-                    new = ff.Effect(e.FF_RUMBLE, self.effects.get(eff.id, -1), 0, ff.Trigger(0, 0),
-                                    ff.Replay(eff.replay.length or 1000, 0),
-                                    ff.EffectType(ff_rumble_effect=ff.Rumble(strong, weak)))
-                    self.effects[eff.id] = self.pad.upload_effect(new)
+                    self.effects[eid] = self.pad.upload_rumble(self.effects.get(eid, -1), strong, weak, length or 1000)
+                    self.ui.end_upload(buf, 0)
                 except OSError:
-                    up.retval = -1
-                self.ui.end_upload(up)
-            elif event.type == e.EV_UINPUT and event.code == e.UI_FF_ERASE:
-                er = self.ui.begin_erase(event.value)
-                er.retval = 0
-                real = self.effects.pop(er.effect_id, None)
+                    self.ui.end_upload(buf, -1)
+            elif event.type == EV_UINPUT and event.code == UI_FF_ERASE:
+                buf = self.ui.begin_erase(event.value)
+                real = self.effects.pop(struct.unpack_from("I", buf, 8)[0], None)
                 if real is not None:
                     try:
                         self.pad.erase_effect(real)
                     except OSError:
                         pass
-                self.ui.end_erase(er)
-            elif event.type == e.EV_FF and event.code in self.effects:
-                self.pad.write(e.EV_FF, self.effects[event.code], event.value)
-            elif event.type == e.EV_FF and event.code == e.FF_GAIN:
-                self.pad.write(e.EV_FF, e.FF_GAIN, event.value)
+                self.ui.end_erase(buf, 0)
+            elif event.type == EV_FF and event.code == FF_GAIN:
+                self.pad.write(EV_FF, FF_GAIN, event.value)
+            elif event.type == EV_FF and event.code in self.effects:
+                self.pad.write(EV_FF, self.effects[event.code], event.value)
 
 
 # --- the service -------------------------------------------------------------
@@ -606,9 +878,16 @@ class Service:
             uid = pwd.getpwnam(user).pw_uid
         except KeyError:
             return
-        env = dict(os.environ, DBUS_SESSION_BUS_ADDRESS=f"unix:path=/run/user/{uid}/bus")
-        subprocess.run(["runuser", "-u", user, "--", "notify-send", "-a", "Pad Control", "-i", "input-gaming",
-                        "Pad Control", text], env=env, capture_output=True, timeout=5)
+        env = dict(os.environ, XDG_RUNTIME_DIR=f"/run/user/{uid}",
+                   DBUS_SESSION_BUS_ADDRESS=f"unix:path=/run/user/{uid}/bus")
+        try:
+            subprocess.run(["runuser", "-u", user, "--", "busctl", "--user", "call",
+                            "org.freedesktop.Notifications", "/org/freedesktop/Notifications",
+                            "org.freedesktop.Notifications", "Notify", "susssasa{sv}i",
+                            "Pad Control", "0", "input-gaming", "Pad Control", text, "0", "0", "5000"],
+                           env=env, capture_output=True, timeout=5)
+        except (OSError, subprocess.TimeoutExpired):
+            pass
 
     def apply_outputs(self, s):
         c = self.ctrl
@@ -619,7 +898,7 @@ class Service:
                 rgb, br = action[1], action[2]
                 ok = set_sysfs_lightbar(c, rgb, br)
                 if not ok and c["pid"] in DUALSENSE:
-                    ok = dsctl(c, "lightbar", *rgb, br) if br else dsctl(c, "lightbar", "off")
+                    ok = dsctl(c, "lightbar", *rgb, br)
             else:
                 ok = dsctl(c, *action[1:])
             if ok:
@@ -670,7 +949,10 @@ class Service:
                 pass
             what = cmd.get("cmd")
             if what == "power-off" and self.ctrl and self.ctrl["pid"] in DUALSENSE:
-                dsctl(self.ctrl, "power-off")
+                try:
+                    dualsense(self.ctrl).power_off()
+                except OSError as e:
+                    log("power-off:", e)
             elif what == "reapply":
                 self.applied = {}
             elif what == "test-trigger" and self.ctrl and self.ctrl["pid"] in DUALSENSE:
@@ -694,6 +976,8 @@ class Service:
             "triggers": {k: v.get("mode", "off") for k, v in s["triggers"].items()},
             "message": self.message,
             "running": {"steam": sorted(self.appids), "exe": sorted(self.exes)[:50]},
+            "config": {k: v for k, v in self.conf.items() if k != "profiles"},
+            "profiles": [{"name": p.get("name"), "match": p.get("match", {})} for p in self.conf.get("profiles", [])],
             "time": int(time.time()),
         }
         try:

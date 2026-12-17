@@ -5,9 +5,7 @@
 . "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 
 check() {
-  need_pkgs python-evdev pyside6 libnotify || return 1
-  pacman -Q dualsensectl-git >/dev/null 2>&1 || pacman -Q dualsensectl >/dev/null 2>&1 ||
-    { echo "dualsensectl isn't installed"; return 1; }
+  need_pkgs python plasma-workspace || return 1
   same_as "$(F padctld)" /usr/local/lib/pad-control/padctld || return
   same_as "$(F padctl)" /usr/local/bin/padctl || return
   same_as "$(F pad-control)" /usr/local/bin/pad-control || return
@@ -23,8 +21,7 @@ check() {
 }
 
 apply() {
-@aur dualsensectl-git
-sudo pacman -S --needed python-evdev pyside6 libnotify
+sudo pacman -S --needed python plasma-workspace
 sudo sh -c 'systemctl disable --now inputplumber.service 2>/dev/null; rm -f /etc/inputplumber/devices.d/59-xbox-*.yaml; true'
 sudo install -Dm755 $R/padctld /usr/local/lib/pad-control/padctld
 sudo install -Dm755 $R/padctl /usr/local/bin/padctl
