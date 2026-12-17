@@ -1,0 +1,467 @@
+#!/usr/bin/env python3
+"""Pad Control: settings app for PlayStation controllers (the DSX replacement)."""
+import copy, json, os, sys, time, uuid
+
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QColor, QIcon
+from PySide6.QtWidgets import (
+    QApplication, QCheckBox, QColorDialog, QComboBox, QDoubleSpinBox, QFormLayout, QGridLayout,
+    QGroupBox, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QListWidget, QMessageBox, QProgressBar,
+    QPushButton, QScrollArea, QSlider, QSpinBox, QTabWidget, QVBoxLayout, QWidget)
+
+CONF = "/etc/pad-control/config.json"
+STATUS = "/run/pad-control/status.json"
+CMD_DIR = "/run/pad-control/cmd"
+
+MODES = [("native", "DualSense (real controller)"), ("xb360", "Xbox 360 controller"),
+         ("xbox-series", "Xbox Series controller"), ("xbox-elite", "Xbox Elite controller")]
+PRESETS = [("off", "Off"), ("soft", "Soft"), ("medium", "Medium"), ("hard", "Hard"),
+           ("very-hard", "Very hard"), ("rigid", "Rigid"), ("pistol", "Pistol (click)"),
+           ("rifle", "Rifle (click)"), ("shotgun", "Shotgun (heavy click)"), ("bow", "Bow"),
+           ("automatic", "Automatic gun"), ("machine-gun", "Machine gun"), ("galloping", "Galloping"),
+           ("pulse", "Pulse"), ("engine", "Engine rumble"), ("custom", "Custom…")]
+EFFECTS = {"feedback": "POSITION(0-9) STRENGTH(1-8)",
+           "weapon": "START(2-7) STOP(START+1-8) STRENGTH(1-8)",
+           "bow": "START(1-8) STOP(START+1-8) STRENGTH(1-8) SNAP(1-8)",
+           "galloping": "START(0-8) STOP(START+1-9) FOOT1(0-6) FOOT2(FOOT1+1-7) FREQUENCY",
+           "machine": "START(1-8) STOP(START+1-9) STRENGTH_A(0-7) STRENGTH_B(0-7) FREQUENCY PERIOD",
+           "vibration": "POSITION(0-9) AMPLITUDE(1-8) FREQUENCY",
+           "feedback-raw": "10 × STRENGTH(0-8)",
+           "vibration-raw": "10 × AMPLITUDE(0-8) FREQUENCY"}
+BUTTONS = [("cross", "Cross ✕"), ("circle", "Circle ○"), ("square", "Square □"), ("triangle", "Triangle △"),
+           ("l1", "L1"), ("r1", "R1"), ("l2", "L2"), ("r2", "R2"), ("l3", "L3 (stick click)"),
+           ("r3", "R3 (stick click)"), ("create", "Create"), ("options", "Options"), ("ps", "PS"),
+           ("touchpad", "Touchpad click"), ("mute", "Mute"),
+           ("dpad_up", "D-pad up"), ("dpad_down", "D-pad down"), ("dpad_left", "D-pad left"), ("dpad_right", "D-pad right")]
+GYRO_ACT = [("always", "Always on"), ("hold_l2", "While holding L2"), ("hold_r2", "While holding R2"),
+            ("hold_l1", "While holding L1"), ("hold_r1", "While holding R1"), ("touch", "While touching the touchpad"),
+            ("toggle_l3", "Toggle with L3"), ("toggle_r3", "Toggle with R3")]
+
+
+def load(path, default):
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return copy.deepcopy(default)
+
+
+def combo(items, value, on_change):
+    c = QComboBox()
+    for key, label in items:
+        c.addItem(label, key)
+    i = c.findData(value)
+    c.setCurrentIndex(max(i, 0))
+    c.currentIndexChanged.connect(lambda _=None: on_change(c.currentData()))
+    return c
+
+
+class App(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("Pad Control")
+        self.setWindowIcon(QIcon.fromTheme("input-gaming"))
+        self.resize(760, 640)
+        self.conf = load(CONF, {})
+        self.save_timer = QTimer(self, singleShot=True, interval=300, timeout=self.save)
+        self.tabs = QTabWidget()
+        lay = QVBoxLayout(self)
+        lay.addWidget(self.tabs)
+        self.tabs.addTab(self.page_controller(), "Controller")
+        self.tabs.addTab(self.scroll(self.page_lights()), "Lights and mic")
+        self.tabs.addTab(self.scroll(self.page_triggers()), "Adaptive triggers")
+        self.tabs.addTab(self.scroll(self.page_emulation()), "Emulation, remap, gyro")
+        self.tabs.addTab(self.page_profiles(), "Game profiles")
+        self.status_timer = QTimer(self, interval=1000, timeout=self.refresh)
+        self.status_timer.start()
+        self.refresh()
+
+    # --- helpers
+    def scroll(self, w):
+        s = QScrollArea()
+        s.setWidget(w)
+        s.setWidgetResizable(True)
+        return s
+
+    def get(self, dotted, default=None):
+        node = self.conf
+        for p in dotted.split("."):
+            if not isinstance(node, dict) or p not in node:
+                return default
+            node = node[p]
+        return node
+
+    def put(self, dotted, value):
+        node = self.conf
+        parts = dotted.split(".")
+        for p in parts[:-1]:
+            node = node.setdefault(p, {})
+        node[parts[-1]] = value
+        self.save_timer.start()
+
+    def save(self):
+        try:
+            tmp = f"{CONF}.{os.getpid()}.tmp"
+            with open(tmp, "w") as f:
+                json.dump(self.conf, f, indent=2)
+            os.chmod(tmp, 0o664)
+            os.replace(tmp, CONF)
+        except OSError as e:
+            QMessageBox.warning(self, "Pad Control", f"Couldn't save settings: {e}\n\nIs the Pad Control service installed?")
+
+    def command(self, cmd, **kw):
+        try:
+            with open(f"{CMD_DIR}/{time.time_ns()}-{uuid.uuid4().hex[:6]}.json", "w") as f:
+                json.dump(dict(cmd=cmd, **kw), f)
+        except OSError as e:
+            QMessageBox.warning(self, "Pad Control", f"The Pad Control service isn't running: {e}")
+
+    def slider(self, lo, hi, dotted, default):
+        s = QSlider(Qt.Horizontal)
+        s.setRange(lo, hi)
+        s.setValue(int(self.get(dotted, default)))
+        s.valueChanged.connect(lambda v: self.put(dotted, v))
+        return s
+
+    def dspin(self, lo, hi, step, dotted, default, decimals=2):
+        s = QDoubleSpinBox()
+        s.setRange(lo, hi)
+        s.setSingleStep(step)
+        s.setDecimals(decimals)
+        s.setValue(float(self.get(dotted, default)))
+        s.valueChanged.connect(lambda v: self.put(dotted, round(v, decimals)))
+        return s
+
+    def check(self, text, dotted, default=False):
+        c = QCheckBox(text)
+        c.setChecked(bool(self.get(dotted, default)))
+        c.toggled.connect(lambda v: self.put(dotted, v))
+        return c
+
+    # --- pages
+    def page_controller(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        self.lbl_model = QLabel()
+        self.lbl_model.setStyleSheet("font-size: 18px; font-weight: bold")
+        self.lbl_conn = QLabel()
+        self.bar = QProgressBar()
+        self.bar.setRange(0, 100)
+        self.lbl_mode = QLabel()
+        self.lbl_profile = QLabel()
+        self.lbl_msg = QLabel()
+        self.lbl_msg.setStyleSheet("color: #d35400")
+        self.lbl_msg.setWordWrap(True)
+        for x in (self.lbl_model, self.lbl_conn, self.bar, self.lbl_mode, self.lbl_profile, self.lbl_msg):
+            v.addWidget(x)
+        box = QGroupBox("What games see")
+        f = QFormLayout(box)
+        self.mode_combo = combo(MODES, self.get("emulation.target", "native"), lambda m: self.put("emulation.target", m))
+        f.addRow("Controller type", self.mode_combo)
+        f.addRow(QLabel("Steam games don't need Xbox mode (Steam Input does it). Switch before starting a game; "
+                        "a game that is already running keeps the controller it found."))
+        v.addWidget(box)
+        box2 = QGroupBox("Battery")
+        f2 = QFormLayout(box2)
+        sp = QSpinBox()
+        sp.setRange(0, 50)
+        sp.setSuffix(" %")
+        sp.setValue(int(self.get("low_battery", 20)))
+        sp.valueChanged.connect(lambda x: self.put("low_battery", x))
+        f2.addRow("Warn when battery is at", sp)
+        v.addWidget(box2)
+        h = QHBoxLayout()
+        b1 = QPushButton(QIcon.fromTheme("system-shutdown"), "Turn controller off")
+        b1.clicked.connect(lambda: self.command("power-off"))
+        b2 = QPushButton(QIcon.fromTheme("view-refresh"), "Send settings again")
+        b2.clicked.connect(lambda: self.command("reapply"))
+        h.addWidget(b1)
+        h.addWidget(b2)
+        h.addStretch()
+        v.addLayout(h)
+        v.addStretch()
+        return w
+
+    def page_lights(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        box = QGroupBox("Lightbar")
+        f = QFormLayout(box)
+        f.addRow("Mode", combo([("color", "Colour"), ("battery", "Battery level (green → red)"), ("off", "Off")],
+                               self.get("lightbar.mode", "color"), lambda m: self.put("lightbar.mode", m)))
+        self.color_btn = QPushButton("Choose colour…")
+        self.color_btn.clicked.connect(self.pick_color)
+        self.paint_color()
+        f.addRow("Colour", self.color_btn)
+        quick = QHBoxLayout()
+        for name, rgb in (("Blue", [0, 80, 255]), ("Red", [255, 0, 0]), ("Green", [0, 255, 60]), ("Purple", [160, 0, 255]),
+                          ("Pink", [255, 40, 160]), ("White", [255, 255, 255]), ("Orange", [255, 110, 0])):
+            b = QPushButton(name)
+            b.setStyleSheet(f"background: rgb({rgb[0]},{rgb[1]},{rgb[2]}); color: {'black' if sum(rgb) > 400 else 'white'}")
+            b.clicked.connect(lambda _=False, c=rgb: (self.put("lightbar.color", c), self.put("lightbar.mode", "color"), self.paint_color()))
+            quick.addWidget(b)
+        f.addRow("Quick colours", quick)
+        f.addRow("Brightness", self.slider(0, 255, "lightbar.brightness", 255))
+        v.addWidget(box)
+        box2 = QGroupBox("Player lights and LED brightness")
+        f2 = QFormLayout(box2)
+        f2.addRow("Player lights", combo([(0, "Off"), (1, "Player 1"), (2, "Player 2"), (3, "Player 3"), (4, "Player 4"),
+                                          (5, "Pattern 5"), (6, "Pattern 6"), (7, "All")],
+                                         self.get("player_leds", 1), lambda x: self.put("player_leds", x)))
+        f2.addRow("Player/mic LED brightness", combo([(0, "Bright"), (1, "Medium"), (2, "Dim")],
+                                                     self.get("led_brightness", 0), lambda x: self.put("led_brightness", x)))
+        v.addWidget(box2)
+        box3 = QGroupBox("Microphone and speaker")
+        f3 = QFormLayout(box3)
+        f3.addRow(self.check("Controller microphone on", "mic.enabled", True))
+        f3.addRow("Mic LED", combo([("off", "Off"), ("on", "On"), ("pulse", "Pulsing")],
+                                   self.get("mic.led", "off"), lambda x: self.put("mic.led", x)))
+        f3.addRow("Sound goes to", combo([("internal", "Controller speaker"), ("headphone", "Headphone jack"), ("both", "Both")],
+                                         self.get("audio.speaker", "internal"), lambda x: self.put("audio.speaker", x)))
+        f3.addRow("Speaker/headphone volume", self.slider(0, 255, "audio.volume", 200))
+        v.addWidget(box3)
+        v.addStretch()
+        return w
+
+    def pick_color(self):
+        r, g, b = self.get("lightbar.color", [0, 80, 255])
+        c = QColorDialog.getColor(QColor(r, g, b), self, "Lightbar colour")
+        if c.isValid():
+            self.put("lightbar.color", [c.red(), c.green(), c.blue()])
+            self.put("lightbar.mode", "color")
+            self.paint_color()
+
+    def paint_color(self):
+        r, g, b = self.get("lightbar.color", [0, 80, 255])
+        self.color_btn.setStyleSheet(f"background: rgb({r},{g},{b}); color: {'black' if r + g + b > 400 else 'white'}")
+
+    def page_triggers(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.addWidget(QLabel("Effects stay on until a game sets its own. Game profiles can set different ones per game."))
+        for side in ("left", "right"):
+            box = QGroupBox(f"{'L2 (left)' if side == 'left' else 'R2 (right)'} trigger")
+            f = QFormLayout(box)
+            eff = QComboBox()
+            for k in EFFECTS:
+                eff.addItem(k, k)
+            params = QLineEdit(" ".join(str(x) for x in self.get(f"triggers.{side}.params", [])))
+            hint = QLabel()
+            def upd_custom(_=None, side=side, eff=eff, params=params, hint=hint):
+                hint.setText(EFFECTS.get(eff.currentData(), ""))
+                if self.get(f"triggers.{side}.mode") == "custom":
+                    vals = [int(x) for x in params.text().split() if x.strip().lstrip("-").isdigit()]
+                    self.put(f"triggers.{side}", {"mode": "custom", "effect": eff.currentData(), "params": vals})
+            i = eff.findData(self.get(f"triggers.{side}.effect", "feedback"))
+            eff.setCurrentIndex(max(i, 0))
+            eff.currentIndexChanged.connect(upd_custom)
+            params.editingFinished.connect(upd_custom)
+            def set_preset(m, side=side, eff=eff, params=params, hint=hint):
+                if m == "custom":
+                    vals = [int(x) for x in params.text().split() if x.strip().lstrip("-").isdigit()]
+                    self.put(f"triggers.{side}", {"mode": "custom", "effect": eff.currentData(), "params": vals})
+                else:
+                    self.put(f"triggers.{side}", {"mode": m})
+            f.addRow("Effect", combo(PRESETS, self.get(f"triggers.{side}.mode", "off"), set_preset))
+            f.addRow("Custom effect", eff)
+            f.addRow("Custom values", params)
+            f.addRow("", hint)
+            upd_custom()
+            t = QPushButton("Try it now")
+            t.clicked.connect(lambda _=False, side=side: self.command("test-trigger", side=side, trigger=self.get(f"triggers.{side}", {})))
+            f.addRow(t)
+            v.addWidget(box)
+        box = QGroupBox("Strength")
+        f = QFormLayout(box)
+        for key, label in (("rumble", "Rumble/haptics weaker by"), ("trigger", "Trigger vibration weaker by")):
+            sp = QSpinBox()
+            sp.setRange(0, 7)
+            sp.setValue(int(self.get(f"attenuation.{key}", 0)))
+            sp.valueChanged.connect(lambda x, key=key: self.put(f"attenuation.{key}", x))
+            f.addRow(f"{label} (0 = full, 7 = weakest)", sp)
+        v.addWidget(box)
+        v.addStretch()
+        return w
+
+    def page_emulation(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.addWidget(QLabel("These apply in Xbox modes (Controller tab). In DualSense mode the game gets the real controller."))
+        box = QGroupBox("Sticks")
+        g = QGridLayout(box)
+        g.addWidget(QLabel("Deadzone"), 0, 1)
+        g.addWidget(QLabel("Outer edge"), 0, 2)
+        g.addWidget(QLabel("Curve (1 = linear)"), 0, 3)
+        for r, side in enumerate(("left", "right"), 1):
+            g.addWidget(QLabel(f"{side.title()} stick"), r, 0)
+            g.addWidget(self.dspin(0, 0.5, 0.01, f"emulation.sticks.{side}.deadzone", 0.06), r, 1)
+            g.addWidget(self.dspin(0.5, 1.0, 0.01, f"emulation.sticks.{side}.outer", 1.0), r, 2)
+            g.addWidget(self.dspin(0.3, 3.0, 0.1, f"emulation.sticks.{side}.curve", 1.0), r, 3)
+            g.addWidget(self.check("Invert up/down", f"emulation.sticks.{side}.invert_y"), r, 4)
+        v.addWidget(box)
+        box = QGroupBox("Triggers")
+        f = QFormLayout(box)
+        f.addRow("Trigger deadzone", self.dspin(0, 0.5, 0.01, "emulation.trigger_deadzone", 0.0))
+        f.addRow(self.check("Hair triggers (any press = full press)", "emulation.digital_triggers"))
+        v.addWidget(box)
+        box = QGroupBox("Gyro aiming")
+        f = QFormLayout(box)
+        f.addRow("Gyro", combo([("off", "Off"), ("right_stick", "Acts as the right stick"), ("mouse", "Moves the mouse")],
+                               self.get("emulation.gyro.mode", "off"), lambda x: self.put("emulation.gyro.mode", x)))
+        f.addRow("Active", combo(GYRO_ACT, self.get("emulation.gyro.activation", "always"),
+                                 lambda x: self.put("emulation.gyro.activation", x)))
+        f.addRow("Sensitivity left/right", self.dspin(0.1, 10, 0.1, "emulation.gyro.sens_x", 1.5))
+        f.addRow("Sensitivity up/down", self.dspin(0.1, 10, 0.1, "emulation.gyro.sens_y", 1.5))
+        f.addRow("Ignore movement below (°/s)", self.dspin(0, 5, 0.1, "emulation.gyro.deadzone", 0.6, 1))
+        h = QHBoxLayout()
+        h.addWidget(self.check("Invert left/right", "emulation.gyro.invert_x"))
+        h.addWidget(self.check("Invert up/down", "emulation.gyro.invert_y"))
+        f.addRow(h)
+        v.addWidget(box)
+        box = QGroupBox("Touchpad")
+        f = QFormLayout(box)
+        f.addRow("Touchpad", combo([("off", "Click = Back/View button only"), ("mouse", "Also moves the mouse")],
+                                   self.get("emulation.touchpad", "off"), lambda x: self.put("emulation.touchpad", x)))
+        v.addWidget(box)
+        box = QGroupBox("Button remapping and turbo")
+        g = QGridLayout(box)
+        g.addWidget(QLabel("<b>Button</b>"), 0, 0)
+        g.addWidget(QLabel("<b>Acts as</b>"), 0, 1)
+        g.addWidget(QLabel("<b>Turbo</b>"), 0, 2)
+        dests = BUTTONS + [("none", "Nothing (disabled)")]
+        turbo = set(self.get("emulation.turbo", []))
+        for r, (key, label) in enumerate(BUTTONS, 1):
+            g.addWidget(QLabel(label), r, 0)
+            def set_remap(d, key=key):
+                remap = dict(self.get("emulation.remap", {}))
+                if d == key:
+                    remap.pop(key, None)
+                else:
+                    remap[key] = d
+                self.put("emulation.remap", remap)
+            g.addWidget(combo(dests, self.get("emulation.remap", {}).get(key, key), set_remap), r, 1)
+            c = QCheckBox()
+            c.setChecked(key in turbo)
+            def set_turbo(on, key=key):
+                t = set(self.get("emulation.turbo", []))
+                t.add(key) if on else t.discard(key)
+                self.put("emulation.turbo", sorted(t))
+            c.toggled.connect(set_turbo)
+            g.addWidget(c, r, 2)
+        sp = QSpinBox()
+        sp.setRange(2, 30)
+        sp.setSuffix(" presses/s")
+        sp.setValue(int(self.get("emulation.turbo_rate", 12)))
+        sp.valueChanged.connect(lambda x: self.put("emulation.turbo_rate", x))
+        g.addWidget(QLabel("Turbo speed"), len(BUTTONS) + 1, 0)
+        g.addWidget(sp, len(BUTTONS) + 1, 1)
+        rb = QPushButton("Reset all remaps")
+        rb.clicked.connect(lambda: (self.put("emulation.remap", {}), QMessageBox.information(self, "Pad Control", "Remaps cleared. Reopen Pad Control to see the defaults.")))
+        g.addWidget(rb, len(BUTTONS) + 2, 0)
+        v.addWidget(box)
+        v.addStretch()
+        return w
+
+    def page_profiles(self):
+        w = QWidget()
+        v = QVBoxLayout(w)
+        v.addWidget(QLabel("A game profile saves the current lights, triggers, sound and emulation settings, and "
+                           "switches to them while that game runs. Set things up the way you want for the game, "
+                           "then save a profile for it."))
+        self.plist = QListWidget()
+        v.addWidget(self.plist)
+        h = QHBoxLayout()
+        for text, fn in (("Save current settings as profile…", self.add_profile),
+                         ("Update selected with current settings", self.update_profile),
+                         ("Delete selected", self.delete_profile)):
+            b = QPushButton(text)
+            b.clicked.connect(fn)
+            h.addWidget(b)
+        v.addLayout(h)
+        self.fill_profiles()
+        return w
+
+    SECTIONS = ("lightbar", "player_leds", "led_brightness", "mic", "audio", "attenuation", "triggers", "emulation")
+
+    def snapshot(self):
+        return {k: copy.deepcopy(self.conf[k]) for k in self.SECTIONS if k in self.conf}
+
+    def fill_profiles(self):
+        self.plist.clear()
+        for p in self.get("profiles", []):
+            m = p.get("match", {})
+            what = f"Steam game {m['steam_appid']}" if m.get("steam_appid") else m.get("exe", "?")
+            self.plist.addItem(f"{p.get('name')}  —  {what}")
+
+    def add_profile(self):
+        st = load(STATUS, {})
+        running = [f"steam:{a}" for a in st.get("running", {}).get("steam", [])] + st.get("running", {}).get("exe", [])
+        items = running + ["Type it in…"]
+        choice, ok = QInputDialog.getItem(self, "Game profile", "Which game? (running games are listed)", items, 0, False)
+        if not ok:
+            return
+        if choice == "Type it in…":
+            choice, ok = QInputDialog.getText(self, "Game profile", "Steam AppId (numbers) or the game's .exe name:")
+            if not ok or not choice.strip():
+                return
+            choice = choice.strip()
+            if choice.isdigit():
+                choice = f"steam:{choice}"
+        name, ok = QInputDialog.getText(self, "Game profile", "Profile name:", text=choice.replace("steam:", "Steam "))
+        if not ok or not name.strip():
+            return
+        match = {"steam_appid": choice[6:]} if choice.startswith("steam:") else {"exe": choice.lower()}
+        profiles = list(self.get("profiles", []))
+        profiles.append({"name": name.strip(), "match": match, "settings": self.snapshot()})
+        self.put("profiles", profiles)
+        self.fill_profiles()
+
+    def update_profile(self):
+        i = self.plist.currentRow()
+        profiles = list(self.get("profiles", []))
+        if 0 <= i < len(profiles):
+            profiles[i]["settings"] = self.snapshot()
+            self.put("profiles", profiles)
+
+    def delete_profile(self):
+        i = self.plist.currentRow()
+        profiles = list(self.get("profiles", []))
+        if 0 <= i < len(profiles):
+            del profiles[i]
+            self.put("profiles", profiles)
+            self.fill_profiles()
+
+    # --- status
+    def refresh(self):
+        st = load(STATUS, {})
+        stale = time.time() - st.get("time", 0) > 10
+        if stale:
+            self.lbl_model.setText("Pad Control service isn't running")
+            self.lbl_conn.setText("sudo systemctl enable --now pad-control.service")
+            self.bar.setVisible(False)
+            return
+        if not st.get("connected"):
+            self.lbl_model.setText("No controller connected")
+            self.lbl_conn.setText("Plug it in, or press the PS button on a paired controller.")
+            self.bar.setVisible(False)
+            self.lbl_mode.setText("")
+            self.lbl_profile.setText("")
+        else:
+            self.lbl_model.setText(st.get("model", "Controller"))
+            self.lbl_conn.setText(("USB cable" if st.get("connection") == "usb" else "Bluetooth") +
+                                  (" · charging" if st.get("charging") else ""))
+            self.bar.setVisible(st.get("battery") is not None)
+            self.bar.setValue(st.get("battery") or 0)
+            self.bar.setFormat("Battery %p%")
+            label = dict(MODES).get(st.get("mode"), st.get("mode"))
+            self.lbl_mode.setText(f"Games see: {label}")
+            self.lbl_profile.setText(f"Game profile: {st['profile']}" if st.get("profile") else "No game profile active")
+        self.lbl_msg.setText(st.get("message") or "")
+
+
+if __name__ == "__main__":
+    app = QApplication(sys.argv)
+    app.setDesktopFileName("pad-control")
+    win = App()
+    win.show()
+    sys.exit(app.exec())

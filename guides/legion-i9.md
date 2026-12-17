@@ -271,7 +271,7 @@ WinBoat, and Bottles (Flatpak only). Checkup still tests the ones it can and say
 | Anki starts (software rendering) and plays card audio | Anki | automatic — only when pacman -Q anki &#124;&#124; pacman -Q anki-bin &#124;&#124; pacman -Q anki-qt5 |
 | Gaming stack: Steam, Heroic, Lutris, MangoHud, proton-cachyos, GE-Proton | 6. Gaming | automatic |
 | Bigger NVIDIA shader cache | 6. Gaming | automatic |
-| PlayStation controller can switch to Xbox mode when a game needs it (pad-mode) | 6. Gaming | automatic |
+| Pad Control: the DSX replacement (lightbar, adaptive triggers, Xbox mode, remaps, gyro, game profiles, panel widget) | 6. Gaming | automatic |
 | Games capped at 60 FPS (Shift+F1: 144, then no cap) | Frame rate cap | automatic |
 | The Convergence: Seamless Co-op or Solo picker | Step 7: Choose Seamless Co-op or Solo each launch | optional (unticked) — only when [ -d ~/Games/ConvergenceER ] |
 | WinBoat with working USB passthrough | 9. WinBoat: Windows apps, with your shares | optional (unticked) |
@@ -368,26 +368,36 @@ Before buying, check the game on [ProtonDB](https://www.protondb.com) and the
   may not be saved between sessions; set it again in the game's settings.
 
 <a id="controller"></a>
-### PlayStation controller, and Xbox mode when a game needs it (pad-mode)
+### PlayStation controller: Pad Control (the DSX replacement)
 
-DSX is Windows-only (it needs Windows controller drivers), so on CachyOS the same jobs are split up:
+DSX is Windows-only (it needs Windows controller drivers), so this laptop uses **Pad Control**: a root service
+(`pad-control.service`), an app (**Pad Control** in the menu), a panel widget, and `padctl` in the terminal.
+It works with the DualSense, DualSense Edge and DualShock 4 (lights and triggers are DualSense-only).
 
-- **Steam games:** Steam Input already turns the DualSense into an Xbox controller for games that want one,
-  and handles remapping, gyro and per-game layouts (game → Properties → Controller).
-- **Everything else** (Heroic, Lutris, emulators, Steam games with Steam Input off): **pad-mode** switches
-  the controller to a virtual **Xbox 360 controller** through InputPlumber, and back.
-
-| Do this | How |
+| DSX feature | In Pad Control |
 |---|---|
-| Xbox mode | menu → **Controller: Xbox / DualSense**, or `pad-mode xbox` |
-| Back to the DualSense | the same menu entry, or `pad-mode dualsense` |
-| Which mode? | `pad-mode status` |
+| Connection and battery | panel widget (badge: blue = DualSense mode, green = Xbox mode), low-battery notification |
+| Lightbar | colour, brightness, battery-level colour, off |
+| Player LEDs, LED dimming | Lights and mic tab |
+| Mic, mic LED, speaker, volume | Lights and mic tab |
+| Adaptive triggers | presets (soft … rigid, pistol, rifle, shotgun, bow, automatic, machine gun, galloping, pulse, engine) or custom values per trigger, "Try it now" |
+| Rumble/trigger strength | attenuation 0–7 |
+| Xbox controller emulation | Xbox 360, Xbox Series or Xbox Elite; the real controller is hidden from games; rumble passes back to the DualSense |
+| Remaps, turbo | any button to any button (or nothing), turbo per button with a speed |
+| Stick and trigger tuning | deadzone, outer edge, response curve, invert; trigger deadzone; hair triggers |
+| Gyro aiming | as the right stick or the mouse; always, while holding L1/L2/R1/R2, while touching the touchpad, or toggled with L3/R3; sensitivity per axis, invert, small-movement filter |
+| Touchpad as mouse | Emulation tab |
+| Per-game profiles | save the current settings for a running game (Steam AppId or .exe); they switch on while it runs |
+| Turn the controller off | widget or app (Bluetooth) |
 
-Every boot starts in DualSense mode. Xbox mode survives the controller turning off and on. It works for the
-DualSense, DualSense Edge and DualShock 4 (`sudo pad-mode setup` writes one InputPlumber config for each into
-`/etc/inputplumber/devices.d/59-xbox-*.yaml`; re-run it if a new InputPlumber adds controllers).
-In Xbox mode the touchpad, adaptive triggers and lightbar aren't available; switch back for games that use them.
-For full DualSense haptics and speaker audio in a game, use GE-Proton 11-4 or newer.
+Terminal: `padctl status`, `padctl mode xb360|xbox-series|xbox-elite|native|toggle`, `padctl lightbar R G B` /
+`battery` / `off`, `padctl trigger left|right|both PRESET`, `padctl set KEY VALUE`. `pad-mode xbox` /
+`pad-mode dualsense` still work. Settings live in `/etc/pad-control/config.json`.
+
+- **Steam games** don't need Xbox mode: Steam Input already does that, with its own remapping and gyro.
+- **Switch modes before starting a game**: a game that's already running keeps the controller it found.
+- **Full haptics and the controller's speaker** in games that use them: GE-Proton 11-4 or newer.
+- InputPlumber (used by the earlier pad-mode) is turned off, because two programs can't own the controller.
 
 <a id="frame-cap"></a>
 ### Frame rate cap: 60, or 144 when you want it

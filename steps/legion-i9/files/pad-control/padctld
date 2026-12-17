@@ -1,0 +1,767 @@
+#!/usr/bin/env python3
+"""padctld: the Pad Control service (runs as root).
+
+Owns PlayStation controllers (DualSense, DualSense Edge, DualShock 4):
+  * status: connected, USB/Bluetooth, battery, charging -> /run/pad-control/status.json
+  * output: lightbar (colour / battery colour / off), player LEDs, LED dimming,
+    microphone + its LED, speaker + volume, rumble/trigger attenuation, adaptive
+    trigger effects (dualsensectl for DualSense; kernel LEDs for the lightbar)
+  * emulation: hides the real controller and creates a virtual Xbox controller with
+    remaps, turbo, stick deadzones and curves, trigger deadzones, gyro aiming (right
+    stick or mouse), touchpad mouse, and rumble passed back to the controller
+  * per-game profiles: settings that switch on while a game runs (Steam AppId or .exe)
+  * low-battery notification
+
+Settings: /etc/pad-control/config.json (written by the app, the widget and padctl).
+Commands: JSON files dropped into /run/pad-control/cmd/.
+"""
+import copy, glob, grp, json, os, pwd, re, selectors, shutil, signal, stat, subprocess, sys, time
+
+CONF_DIR = "/etc/pad-control"
+CONF = f"{CONF_DIR}/config.json"
+RUN = "/run/pad-control"
+STATUS = f"{RUN}/status.json"
+CMD_DIR = f"{RUN}/cmd"
+GROUP = "wheel"
+
+SONY = 0x054C
+PIDS = {0x0CE6: "DualSense", 0x0DF2: "DualSense Edge", 0x05C4: "DualShock 4", 0x09CC: "DualShock 4"}
+DUALSENSE = (0x0CE6, 0x0DF2)
+
+TARGETS = {  # virtual controller identities
+    "xb360": (0x045E, 0x028E, "Microsoft X-Box 360 pad"),
+    "xbox-series": (0x045E, 0x0B12, "Microsoft Xbox Series S|X Controller"),
+    "xbox-elite": (0x045E, 0x0B00, "Microsoft Xbox Elite Series 2"),
+}
+
+BUTTONS = ["cross", "circle", "square", "triangle", "l1", "r1", "l2", "r2", "l3", "r3",
+           "create", "options", "ps", "touchpad", "mute",
+           "dpad_up", "dpad_down", "dpad_left", "dpad_right"]
+
+DEFAULTS = {
+    "notify_user": "",
+    "low_battery": 20,
+    "lightbar": {"mode": "color", "color": [0, 80, 255], "brightness": 255},
+    "player_leds": 1,
+    "led_brightness": 0,
+    "mic": {"enabled": True, "led": "off"},
+    "audio": {"speaker": "internal", "volume": 200},
+    "attenuation": {"rumble": 0, "trigger": 0},
+    "triggers": {"left": {"mode": "off"}, "right": {"mode": "off"}},
+    "emulation": {
+        "target": "native",
+        "sticks": {
+            "left": {"deadzone": 0.06, "outer": 1.0, "curve": 1.0, "invert_y": False},
+            "right": {"deadzone": 0.06, "outer": 1.0, "curve": 1.0, "invert_y": False},
+        },
+        "trigger_deadzone": 0.0,
+        "digital_triggers": False,
+        "gyro": {"mode": "off", "activation": "always", "sens_x": 1.5, "sens_y": 1.5,
+                 "invert_x": False, "invert_y": False, "deadzone": 0.6},
+        "touchpad": "off",
+        "remap": {},
+        "turbo": [],
+        "turbo_rate": 12,
+    },
+    "profiles": [],
+}
+
+# --- trigger presets (dualsensectl argument lists) ---------------------------
+TRIGGER_PRESETS = {
+    "off": ["off"],
+    "soft": ["feedback", "3", "2"],
+    "medium": ["feedback", "2", "4"],
+    "hard": ["feedback", "1", "6"],
+    "very-hard": ["feedback", "0", "7"],
+    "rigid": ["feedback", "0", "8"],
+    "pistol": ["weapon", "4", "6", "6"],
+    "rifle": ["weapon", "3", "5", "8"],
+    "shotgun": ["weapon", "2", "7", "8"],
+    "bow": ["bow", "1", "6", "6", "4"],
+    "automatic": ["vibration", "3", "8", "10"],
+    "machine-gun": ["machine", "1", "9", "7", "5", "8", "3"],
+    "galloping": ["galloping", "0", "9", "2", "4", "8"],
+    "pulse": ["vibration", "0", "4", "20"],
+    "engine": ["vibration", "0", "6", "40"],
+}
+
+def deep_merge(base, over):
+    out = copy.deepcopy(base)
+    for k, v in (over or {}).items():
+        if isinstance(v, dict) and isinstance(out.get(k), dict):
+            out[k] = deep_merge(out[k], v)
+        else:
+            out[k] = copy.deepcopy(v)
+    return out
+
+def log(*a):
+    print(*a, flush=True)
+
+def write_json_atomic(path, data, mode=0o644):
+    tmp = f"{path}.tmp{os.getpid()}"
+    with open(tmp, "w") as f:
+        json.dump(data, f, indent=2)
+    os.chmod(tmp, mode)
+    os.replace(tmp, path)
+
+def wheel_gid():
+    try:
+        return grp.getgrnam(GROUP).gr_gid
+    except KeyError:
+        return 0
+
+def read(path, default=""):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return default
+
+# --- controller discovery ----------------------------------------------------
+def find_controllers():
+    """Return a list of dicts for every connected Sony controller (hidraw based)."""
+    found = []
+    for hr in sorted(glob.glob("/sys/class/hidraw/hidraw*")):
+        dev = os.path.realpath(f"{hr}/device")
+        ue = read(f"{dev}/uevent")
+        m = re.search(r"HID_ID=([0-9A-F]+):([0-9A-F]+):([0-9A-F]+)", ue)
+        if not m:
+            continue
+        bus, vid, pid = (int(x, 16) for x in m.groups())
+        if vid != SONY or pid not in PIDS:
+            continue
+        uniq = (re.search(r"HID_UNIQ=(\S+)", ue) or [None, ""])[1]
+        c = {"hidraw": "/dev/" + os.path.basename(hr), "sys": dev, "pid": pid,
+             "model": PIDS[pid], "bus": "bluetooth" if bus == 5 else "usb",
+             "serial": uniq, "battery": None, "charging": False, "events": {}, "leds": {}}
+        for ps in glob.glob(f"{dev}/power_supply/*"):
+            cap = read(f"{ps}/capacity")
+            c["battery"] = int(cap) if cap.isdigit() else None
+            c["charging"] = read(f"{ps}/status") in ("Charging", "Full")
+        for ev in glob.glob(f"{dev}/input/input*/event*"):
+            name = read(f"{os.path.dirname(ev)}/name")
+            kind = "motion" if "Motion" in name else "touchpad" if "Touchpad" in name else "gamepad"
+            c["events"][kind] = "/dev/input/" + os.path.basename(ev)
+        for led in glob.glob(f"{dev}/leds/*"):
+            n = os.path.basename(led)
+            if n.endswith(":rgb:indicator"):
+                c["leds"]["lightbar"] = led
+            elif ":white:player-" in n:
+                c["leds"][f"player{n.rsplit('-', 1)[1]}"] = led
+        found.append(c)
+    return found
+
+# --- running games -----------------------------------------------------------
+def running_games():
+    appids, exes = set(), set()
+    for p in glob.glob("/proc/[0-9]*/cmdline"):
+        try:
+            with open(p, "rb") as f:
+                args = f.read().split(b"\0")
+        except OSError:
+            continue
+        for a in args:
+            s = a.decode(errors="ignore")
+            if s.startswith("AppId="):
+                appids.add(s[6:])
+            elif s.lower().endswith(".exe"):
+                exes.add(os.path.basename(s.replace("\\", "/")).lower())
+    return appids, exes
+
+def active_profile(conf, appids, exes):
+    for prof in conf.get("profiles", []):
+        m = prof.get("match", {})
+        if m.get("steam_appid") and str(m["steam_appid"]) in appids:
+            return prof
+        if m.get("exe") and m["exe"].lower() in exes:
+            return prof
+    return None
+
+# --- output (lights, triggers, audio) ----------------------------------------
+def battery_colour(pct):
+    if pct is None:
+        return [255, 255, 255]
+    if pct <= 15:
+        return [255, 0, 0]
+    if pct <= 40:
+        return [255, 140, 0]
+    if pct <= 70:
+        return [255, 220, 0]
+    return [0, 255, 60]
+
+def dsctl(c, *args):
+    cmd = ["dualsensectl"] + (["-d", c["serial"]] if c.get("serial") else []) + [str(a) for a in args]
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=5)
+        if r.returncode:
+            log("dualsensectl", " ".join(cmd[1:]), "->", (r.stderr or r.stdout).strip())
+        return r.returncode == 0
+    except (OSError, subprocess.TimeoutExpired) as e:
+        log("dualsensectl failed:", e)
+        return False
+
+def set_sysfs_lightbar(c, rgb, brightness):
+    led = c["leds"].get("lightbar")
+    if not led:
+        return False
+    try:
+        with open(f"{led}/multi_intensity", "w") as f:
+            f.write(" ".join(str(int(x)) for x in rgb))
+        with open(f"{led}/brightness", "w") as f:
+            f.write(str(int(brightness)))
+        return True
+    except OSError as e:
+        log("lightbar:", e)
+        return False
+
+def trigger_args(t):
+    mode = t.get("mode", "off")
+    if mode == "custom":
+        return [t.get("effect", "off")] + [str(x) for x in t.get("params", [])]
+    return TRIGGER_PRESETS.get(mode, ["off"])
+
+def output_plan(c, s):
+    """Every output command for controller c under settings s, as a list of (key, action)."""
+    plan = []
+    lb = s["lightbar"]
+    if lb["mode"] == "off":
+        rgb, br = [0, 0, 0], 0
+    elif lb["mode"] == "battery":
+        rgb, br = battery_colour(c.get("battery")), lb.get("brightness", 255)
+    else:
+        rgb, br = lb.get("color", [0, 80, 255]), lb.get("brightness", 255)
+    plan.append(("lightbar", ("lightbar", rgb, br)))
+    if c["pid"] in DUALSENSE:
+        plan.append(("led_brightness", ("ds", "led-brightness", s["led_brightness"])))
+        plan.append(("player_leds", ("ds", "player-leds", s["player_leds"])))
+        plan.append(("mic", ("ds", "microphone", "on" if s["mic"]["enabled"] else "off")))
+        plan.append(("mic_led", ("ds", "microphone-led", s["mic"]["led"])))
+        plan.append(("speaker", ("ds", "speaker", s["audio"]["speaker"])))
+        plan.append(("volume", ("ds", "volume", s["audio"]["volume"])))
+        plan.append(("attenuation", ("ds", "attenuation", s["attenuation"]["rumble"], s["attenuation"]["trigger"])))
+        for side in ("left", "right"):
+            plan.append((f"trigger_{side}", ("ds", "trigger", side, *trigger_args(s["triggers"][side]))))
+    return plan
+
+# --- emulation ---------------------------------------------------------------
+def shape_stick(x, y, cfg):
+    """x, y in -1..1 -> shaped x, y (radial deadzone, outer cutoff, response curve)."""
+    mag = (x * x + y * y) ** 0.5
+    dz, outer, curve = cfg.get("deadzone", 0.06), max(cfg.get("outer", 1.0), 0.05), cfg.get("curve", 1.0)
+    if mag <= dz or mag == 0:
+        return 0.0, 0.0
+    n = min((mag - dz) / max(outer - dz, 1e-6), 1.0) ** curve
+    return x / mag * n, y / mag * n
+
+def shape_trigger(v, dz, digital):
+    if v <= dz:
+        return 0.0
+    v = (v - dz) / max(1 - dz, 1e-6)
+    return 1.0 if digital and v > 0.1 else v
+
+
+class Emulator:
+    """Grabs the real controller's evdev nodes and drives a virtual Xbox controller."""
+
+    def __init__(self, c, target, emu_cfg):
+        import evdev
+        from evdev import ecodes as e
+        self.ev, self.e = evdev, e
+        self.c, self.cfg = c, emu_cfg
+        vid, pid, name = TARGETS[target]
+        self.devs, self.hidden = {}, []
+        for kind in ("gamepad", "motion", "touchpad"):
+            if kind in c["events"]:
+                d = evdev.InputDevice(c["events"][kind])
+                d.grab()
+                self.devs[kind] = d
+        self.pad = self.devs["gamepad"]
+        self.motion_res = 1.0
+        if "motion" in self.devs:
+            info = self.devs["motion"].absinfo(e.ABS_RX)
+            self.motion_res = float(info.resolution or 1)
+        self.abs_in = {code: self.pad.absinfo(code) for code in (e.ABS_X, e.ABS_Y, e.ABS_RX, e.ABS_RY, e.ABS_Z, e.ABS_RZ)}
+        A = evdev.AbsInfo
+        caps = {
+            e.EV_KEY: [e.BTN_A, e.BTN_B, e.BTN_X, e.BTN_Y, e.BTN_TL, e.BTN_TR, e.BTN_SELECT,
+                       e.BTN_START, e.BTN_MODE, e.BTN_THUMBL, e.BTN_THUMBR],
+            e.EV_ABS: [(e.ABS_X, A(0, -32768, 32767, 16, 128, 0)), (e.ABS_Y, A(0, -32768, 32767, 16, 128, 0)),
+                       (e.ABS_RX, A(0, -32768, 32767, 16, 128, 0)), (e.ABS_RY, A(0, -32768, 32767, 16, 128, 0)),
+                       (e.ABS_Z, A(0, 0, 255, 0, 0, 0)), (e.ABS_RZ, A(0, 0, 255, 0, 0, 0)),
+                       (e.ABS_HAT0X, A(0, -1, 1, 0, 0, 0)), (e.ABS_HAT0Y, A(0, -1, 1, 0, 0, 0))],
+            e.EV_FF: [e.FF_RUMBLE, e.FF_PERIODIC, e.FF_SQUARE, e.FF_TRIANGLE, e.FF_SINE, e.FF_GAIN],
+        }
+        self.ui = evdev.UInput(caps, name=name, vendor=vid, product=pid, version=0x0110, bustype=e.BUS_USB, max_effects=16)
+        self.mouse = evdev.UInput({e.EV_KEY: [e.BTN_LEFT, e.BTN_RIGHT],
+                                   e.EV_REL: [e.REL_X, e.REL_Y]}, name="Pad Control mouse")
+        self.hide_hidraw()
+        self.state = {b: False for b in BUTTONS}
+        self.sticks = {"lx": 0.0, "ly": 0.0, "rx": 0.0, "ry": 0.0}
+        self.trig = {"l2": 0.0, "r2": 0.0}
+        self.gyro = [0.0, 0.0, 0.0]
+        self.touch = {"down": False, "x": None, "y": None}
+        self.effects = {}      # virtual effect id -> real effect id
+        self.mouse_acc = [0.0, 0.0]
+        self.turbo_phase = True
+        self.last_turbo = time.monotonic()
+        self.gyro_on_toggle = False
+        self.last_gyro_t = time.monotonic()
+        log(f"emulation on: {c['model']} -> {name}")
+
+    # hide hidraw from users (Steam, SDL) while emulating; restored on stop
+    def hide_hidraw(self):
+        for node in [self.c["hidraw"]]:
+            try:
+                st = os.stat(node)
+                self.hidden.append((node, stat.S_IMODE(st.st_mode)))
+                os.chmod(node, 0o600)
+                subprocess.run(["setfacl", "-b", node], capture_output=True)
+            except OSError:
+                pass
+
+    def stop(self):
+        for d in self.devs.values():
+            try:
+                d.ungrab()
+                d.close()
+            except OSError:
+                pass
+        for node, mode in self.hidden:
+            try:
+                os.chmod(node, mode)
+            except OSError:
+                pass
+        subprocess.run(["udevadm", "trigger", "--action=change", "--subsystem-match=hidraw"], capture_output=True)
+        for u in (self.ui, self.mouse):
+            try:
+                u.close()
+            except OSError:
+                pass
+        log("emulation off")
+
+    def fds(self):
+        return [d.fd for d in self.devs.values()] + [self.ui.fd]
+
+    # -- input
+    def norm(self, code, value):
+        info = self.abs_in[code]
+        mid = (info.max + info.min) / 2
+        return max(-1.0, min(1.0, (value - mid) / ((info.max - info.min) / 2)))
+
+    def handle(self, fd):
+        e = self.e
+        if fd == self.ui.fd:
+            return self.handle_ff()
+        dev = next(d for d in self.devs.values() if d.fd == fd)
+        try:
+            events = list(dev.read())
+        except (BlockingIOError, OSError):
+            return
+        kind = next(k for k, d in self.devs.items() if d is dev)
+        for ev in events:
+            if kind == "gamepad":
+                self.handle_pad(ev)
+            elif kind == "motion" and ev.type == e.EV_ABS:
+                if ev.code in (e.ABS_RX, e.ABS_RY, e.ABS_RZ):
+                    self.gyro[ev.code - e.ABS_RX] = ev.value / self.motion_res
+            elif kind == "touchpad":
+                self.handle_touch(ev)
+        self.emit()
+
+    KEYMAP = None
+
+    def handle_pad(self, ev):
+        e = self.e
+        if Emulator.KEYMAP is None:
+            Emulator.KEYMAP = {e.BTN_SOUTH: "cross", e.BTN_EAST: "circle", e.BTN_WEST: "square",
+                               e.BTN_NORTH: "triangle", e.BTN_TL: "l1", e.BTN_TR: "r1",
+                               e.BTN_TL2: "l2", e.BTN_TR2: "r2", e.BTN_THUMBL: "l3", e.BTN_THUMBR: "r3",
+                               e.BTN_SELECT: "create", e.BTN_START: "options", e.BTN_MODE: "ps",
+                               e.KEY_MICMUTE: "mute"}
+        if ev.type == e.EV_KEY and ev.code in self.KEYMAP:
+            self.state[self.KEYMAP[ev.code]] = bool(ev.value)
+        elif ev.type == e.EV_ABS:
+            if ev.code == e.ABS_HAT0X:
+                self.state["dpad_left"], self.state["dpad_right"] = ev.value < 0, ev.value > 0
+            elif ev.code == e.ABS_HAT0Y:
+                self.state["dpad_up"], self.state["dpad_down"] = ev.value < 0, ev.value > 0
+            elif ev.code in self.abs_in:
+                v = self.norm(ev.code, ev.value)
+                key = {e.ABS_X: "lx", e.ABS_Y: "ly", e.ABS_RX: "rx", e.ABS_RY: "ry"}.get(ev.code)
+                if key:
+                    self.sticks[key] = v
+                elif ev.code == e.ABS_Z:
+                    self.trig["l2"] = (v + 1) / 2
+                elif ev.code == e.ABS_RZ:
+                    self.trig["r2"] = (v + 1) / 2
+
+    def handle_touch(self, ev):
+        e = self.e
+        if ev.type == e.EV_KEY and ev.code == e.BTN_LEFT:
+            self.state["touchpad"] = bool(ev.value)
+        elif ev.type == e.EV_KEY and ev.code == e.BTN_TOUCH:
+            self.touch = {"down": bool(ev.value), "x": None, "y": None}
+        elif ev.type == e.EV_ABS and ev.code in (e.ABS_X, e.ABS_Y) and self.cfg.get("touchpad") == "mouse" and self.touch["down"]:
+            k = "x" if ev.code == e.ABS_X else "y"
+            if self.touch[k] is not None:
+                self.mouse_acc[0 if k == "x" else 1] += (ev.value - self.touch[k]) * 1.2
+            self.touch[k] = ev.value
+
+    # -- output
+    XBOX = {"cross": "BTN_A", "circle": "BTN_B", "square": "BTN_X", "triangle": "BTN_Y",
+            "l1": "BTN_TL", "r1": "BTN_TR", "create": "BTN_SELECT", "options": "BTN_START",
+            "ps": "BTN_MODE", "l3": "BTN_THUMBL", "r3": "BTN_THUMBR", "touchpad": "BTN_SELECT"}
+
+    def gyro_active(self):
+        act = self.cfg["gyro"].get("activation", "always")
+        if act == "always":
+            return True
+        if act.startswith("hold_"):
+            return self.state.get(act[5:], False) or (act[5:] in ("l2", "r2") and self.trig[act[5:]] > 0.3)
+        if act.startswith("toggle_"):
+            return self.gyro_on_toggle
+        if act == "touch":
+            return self.touch["down"]
+        return False
+
+    def emit(self):
+        e, ui, cfg = self.e, self.ui, self.cfg
+        now = time.monotonic()
+        rate = max(1, cfg.get("turbo_rate", 12))
+        if now - self.last_turbo >= 0.5 / rate:
+            self.turbo_phase, self.last_turbo = not self.turbo_phase, now
+        remap = cfg.get("remap", {})
+        out = {}
+        for b in BUTTONS:
+            pressed = self.state[b]
+            if b in cfg.get("turbo", []) and pressed:
+                pressed = self.turbo_phase
+            dest = remap.get(b, b)
+            if dest == "none":
+                continue
+            out[dest] = out.get(dest, False) or pressed
+        g = cfg["gyro"]
+        tog = g.get("activation", "")
+        if tog.startswith("toggle_"):
+            btn = tog[7:]
+            if self.state.get(btn) and not getattr(self, "_tog_prev", False):
+                self.gyro_on_toggle = not self.gyro_on_toggle
+            self._tog_prev = self.state.get(btn, False)
+        keys = {}
+        for b, code in self.XBOX.items():
+            keys[code] = keys.get(code, False) or out.get(b, False)
+        for code, v in keys.items():
+            ui.write(e.EV_KEY, getattr(e, code), int(v))
+        ui.write(e.EV_ABS, e.ABS_HAT0X, -1 if out.get("dpad_left") else 1 if out.get("dpad_right") else 0)
+        ui.write(e.EV_ABS, e.ABS_HAT0Y, -1 if out.get("dpad_up") else 1 if out.get("dpad_down") else 0)
+        # sticks
+        lx, ly = shape_stick(self.sticks["lx"], self.sticks["ly"], cfg["sticks"]["left"])
+        rx, ry = shape_stick(self.sticks["rx"], self.sticks["ry"], cfg["sticks"]["right"])
+        if cfg["sticks"]["left"].get("invert_y"):
+            ly = -ly
+        if cfg["sticks"]["right"].get("invert_y"):
+            ry = -ry
+        # gyro (deg/s): yaw = ABS_RY, pitch = ABS_RX
+        dt = min(now - self.last_gyro_t, 0.05)
+        self.last_gyro_t = now
+        if g.get("mode", "off") != "off" and self.gyro_active():
+            pitch, yaw = self.gyro[0], self.gyro[1]
+            dz = g.get("deadzone", 0.6)
+            yaw = 0 if abs(yaw) < dz else yaw
+            pitch = 0 if abs(pitch) < dz else pitch
+            gx = -yaw * g.get("sens_x", 1.5) * (-1 if g.get("invert_x") else 1)
+            gy = -pitch * g.get("sens_y", 1.5) * (-1 if g.get("invert_y") else 1)
+            if g["mode"] == "mouse":
+                self.mouse_acc[0] += gx * dt * 10
+                self.mouse_acc[1] += gy * dt * 10
+            else:  # right stick: 1.0 = full deflection at 360 deg/s / sens
+                rx = max(-1.0, min(1.0, rx + gx / 360))
+                ry = max(-1.0, min(1.0, ry + gy / 360))
+        for code, v in ((e.ABS_X, lx), (e.ABS_Y, ly), (e.ABS_RX, rx), (e.ABS_RY, ry)):
+            ui.write(e.EV_ABS, code, int(max(-32768, min(32767, v * 32767))))
+        dz, dig = cfg.get("trigger_deadzone", 0.0), cfg.get("digital_triggers", False)
+        analog = {"l2": 0.0, "r2": 0.0}
+        for src in ("l2", "r2"):
+            v = shape_trigger(self.trig[src], dz, dig)
+            if src in cfg.get("turbo", []) and v > 0 and not self.turbo_phase:
+                v = 0.0
+            dest = remap.get(src, src)
+            if dest in analog:
+                analog[dest] = max(analog[dest], v)
+        for name in ("l2", "r2"):   # a button remapped onto L2/R2 pulls it fully
+            if any(remap.get(b) == name and self.state[b] for b in BUTTONS if b not in ("l2", "r2")):
+                analog[name] = 1.0
+        for name, code in (("l2", e.ABS_Z), ("r2", e.ABS_RZ)):
+            ui.write(e.EV_ABS, code, int(analog[name] * 255))
+        ui.syn()
+        mx, my = int(self.mouse_acc[0]), int(self.mouse_acc[1])
+        if mx or my:
+            self.mouse_acc[0] -= mx
+            self.mouse_acc[1] -= my
+            if mx:
+                self.mouse.write(e.EV_REL, e.REL_X, mx)
+            if my:
+                self.mouse.write(e.EV_REL, e.REL_Y, my)
+            self.mouse.syn()
+
+    def needs_tick(self):
+        return self.cfg["gyro"].get("mode", "off") != "off" or bool(self.cfg.get("turbo"))
+
+    def tick(self):
+        """Keeps turbo and gyro moving even without new input."""
+        if self.needs_tick():
+            self.emit()
+
+    # -- rumble from the game back to the controller
+    def handle_ff(self):
+        e, ff = self.e, self.ev.ff
+        for event in self.ui.read():
+            if event.type == e.EV_UINPUT and event.code == e.UI_FF_UPLOAD:
+                up = self.ui.begin_upload(event.value)
+                up.retval = 0
+                try:
+                    eff = up.effect
+                    if eff.type == e.FF_RUMBLE:
+                        r = eff.u.ff_rumble_effect
+                        strong, weak = r.strong_magnitude, r.weak_magnitude
+                    else:
+                        strong = weak = 0x6000
+                    new = ff.Effect(e.FF_RUMBLE, self.effects.get(eff.id, -1), 0, ff.Trigger(0, 0),
+                                    ff.Replay(eff.replay.length or 1000, 0),
+                                    ff.EffectType(ff_rumble_effect=ff.Rumble(strong, weak)))
+                    self.effects[eff.id] = self.pad.upload_effect(new)
+                except OSError:
+                    up.retval = -1
+                self.ui.end_upload(up)
+            elif event.type == e.EV_UINPUT and event.code == e.UI_FF_ERASE:
+                er = self.ui.begin_erase(event.value)
+                er.retval = 0
+                real = self.effects.pop(er.effect_id, None)
+                if real is not None:
+                    try:
+                        self.pad.erase_effect(real)
+                    except OSError:
+                        pass
+                self.ui.end_erase(er)
+            elif event.type == e.EV_FF and event.code in self.effects:
+                self.pad.write(e.EV_FF, self.effects[event.code], event.value)
+            elif event.type == e.EV_FF and event.code == e.FF_GAIN:
+                self.pad.write(e.EV_FF, e.FF_GAIN, event.value)
+
+
+# --- the service -------------------------------------------------------------
+class Service:
+    def __init__(self):
+        self.conf, self.conf_mtime = DEFAULTS, None
+        self.ctrl = None
+        self.applied = {}
+        self.emu = None
+        self.emu_key = None
+        self.profile = None
+        self.low_warned = False
+        self.sel = selectors.DefaultSelector()
+        self.last_scan = self.last_games = self.last_periodic = 0
+        self.appids, self.exes = set(), set()
+        self.message = ""
+
+    def setup_dirs(self):
+        gid = wheel_gid()
+        for d, mode in ((CONF_DIR, 0o2775), (RUN, 0o2775), (CMD_DIR, 0o2775)):
+            os.makedirs(d, exist_ok=True)
+            os.chown(d, 0, gid)
+            os.chmod(d, mode)
+        if not os.path.exists(CONF):
+            write_json_atomic(CONF, DEFAULTS, 0o664)
+            os.chown(CONF, 0, gid)
+
+    def load_conf(self):
+        try:
+            mt = os.stat(CONF).st_mtime_ns
+        except OSError:
+            return
+        if mt == self.conf_mtime:
+            return
+        try:
+            with open(CONF) as f:
+                user = json.load(f)
+        except (OSError, ValueError) as e:
+            log("config unreadable, keeping the last good one:", e)
+            self.conf_mtime = mt
+            return
+        self.conf, self.conf_mtime = deep_merge(DEFAULTS, user), mt
+        self.applied = {}
+        log("config loaded")
+
+    def effective(self):
+        s = self.conf
+        if self.profile:
+            s = deep_merge(s, self.profile.get("settings", {}))
+        return s
+
+    def notify(self, text):
+        user = self.conf.get("notify_user")
+        if not user:
+            return
+        try:
+            uid = pwd.getpwnam(user).pw_uid
+        except KeyError:
+            return
+        env = dict(os.environ, DBUS_SESSION_BUS_ADDRESS=f"unix:path=/run/user/{uid}/bus")
+        subprocess.run(["runuser", "-u", user, "--", "notify-send", "-a", "Pad Control", "-i", "input-gaming",
+                        "Pad Control", text], env=env, capture_output=True, timeout=5)
+
+    def apply_outputs(self, s):
+        c = self.ctrl
+        for key, action in output_plan(c, s):
+            if self.applied.get(key) == action:
+                continue
+            if action[0] == "lightbar":
+                rgb, br = action[1], action[2]
+                ok = set_sysfs_lightbar(c, rgb, br)
+                if not ok and c["pid"] in DUALSENSE:
+                    ok = dsctl(c, "lightbar", *rgb, br) if br else dsctl(c, "lightbar", "off")
+            else:
+                ok = dsctl(c, *action[1:])
+            if ok:
+                self.applied[key] = action
+
+    def sync_emulation(self, s):
+        emu_cfg = s["emulation"]
+        target = emu_cfg.get("target", "native")
+        if target != getattr(self, "last_target", None):
+            if getattr(self, "last_target", None) is not None:
+                names = {"native": "DualSense mode: games see the real controller"}
+                self.notify(names.get(target, f"Xbox mode ({TARGETS.get(target, (0, 0, target))[2]})"))
+            self.last_target = target
+        want = None
+        if self.ctrl and target in TARGETS and "gamepad" in self.ctrl["events"]:
+            want = (self.ctrl["hidraw"], target)
+        if self.emu and (want != self.emu_key):
+            for fd in self.emu.fds():
+                try:
+                    self.sel.unregister(fd)
+                except (KeyError, ValueError):
+                    pass
+            self.emu.stop()
+            self.emu, self.emu_key = None, None
+        if want and not self.emu:
+            try:
+                self.emu = Emulator(self.ctrl, target, emu_cfg)
+                self.emu_key = want
+                for fd in self.emu.fds():
+                    self.sel.register(fd, selectors.EVENT_READ)
+            except Exception as e:  # keep the service alive whatever happens
+                log("emulation failed:", repr(e))
+                self.message = f"Emulation failed: {e}"
+                self.emu = None
+        if self.emu:
+            self.emu.cfg = emu_cfg
+
+    def run_commands(self):
+        for f in sorted(glob.glob(f"{CMD_DIR}/*.json")):
+            try:
+                with open(f) as fh:
+                    cmd = json.load(fh)
+            except (OSError, ValueError):
+                cmd = {}
+            try:
+                os.unlink(f)
+            except OSError:
+                pass
+            what = cmd.get("cmd")
+            if what == "power-off" and self.ctrl and self.ctrl["pid"] in DUALSENSE:
+                dsctl(self.ctrl, "power-off")
+            elif what == "reapply":
+                self.applied = {}
+            elif what == "test-trigger" and self.ctrl and self.ctrl["pid"] in DUALSENSE:
+                side = cmd.get("side", "both")
+                dsctl(self.ctrl, "trigger", side, *trigger_args(cmd.get("trigger", {})))
+                self.applied.pop("trigger_left", None)
+                self.applied.pop("trigger_right", None)
+
+    def write_status(self, s):
+        c = self.ctrl
+        st = {
+            "connected": bool(c),
+            "model": c["model"] if c else None,
+            "connection": c["bus"] if c else None,
+            "battery": c["battery"] if c else None,
+            "charging": c["charging"] if c else False,
+            "mode": s["emulation"]["target"] if self.emu else "native",
+            "wanted_mode": s["emulation"]["target"],
+            "profile": self.profile["name"] if self.profile else None,
+            "lightbar": s["lightbar"],
+            "triggers": {k: v.get("mode", "off") for k, v in s["triggers"].items()},
+            "message": self.message,
+            "running": {"steam": sorted(self.appids), "exe": sorted(self.exes)[:50]},
+            "time": int(time.time()),
+        }
+        try:
+            if json.loads(read(STATUS) or "{}") != st:
+                write_json_atomic(STATUS, st, 0o644)
+        except (OSError, ValueError):
+            write_json_atomic(STATUS, st, 0o644)
+
+    def periodic(self):
+        now = time.monotonic()
+        self.load_conf()
+        self.run_commands()
+        if now - self.last_games > 2:
+            self.last_games = now
+            self.appids, self.exes = running_games()
+            prof = active_profile(self.conf, self.appids, self.exes)
+            if (prof or {}).get("name") != (self.profile or {}).get("name"):
+                self.profile = prof
+                self.applied = {}
+                if prof:
+                    self.notify(f"Profile on: {prof.get('name')}")
+        if now - self.last_scan > 1:
+            self.last_scan = now
+            ctrls = find_controllers()
+            c = ctrls[0] if ctrls else None
+            if (c or {}).get("hidraw") != (self.ctrl or {}).get("hidraw"):
+                self.applied = {}
+                if c:
+                    self.message = ""
+                    log(f"controller: {c['model']} over {c['bus']}")
+                    time.sleep(0.5)  # let the kernel finish setting it up
+                    c = (find_controllers() or [c])[0]
+            self.ctrl = c
+            s = self.effective()
+            if c:
+                self.apply_outputs(s)
+                low = s.get("low_battery", 20)
+                if c["battery"] is not None and not c["charging"] and c["battery"] <= low and not self.low_warned:
+                    self.notify(f"Controller battery low: {c['battery']}%")
+                    self.low_warned = True
+                if c["battery"] is not None and (c["charging"] or c["battery"] > low + 5):
+                    self.low_warned = False
+            self.sync_emulation(s)
+            self.write_status(s)
+
+    def run(self):
+        self.setup_dirs()
+        signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+        try:
+            while True:
+                timeout = (0.004 if self.emu.needs_tick() else 0.1) if self.emu else 0.5
+                for key, _ in self.sel.select(timeout):
+                    if self.emu:
+                        try:
+                            self.emu.handle(key.fd)
+                        except OSError as e:  # controller unplugged mid-read
+                            log("input:", e)
+                if self.emu:
+                    self.emu.tick()
+                if time.monotonic() - self.last_periodic >= 0.25:
+                    self.last_periodic = time.monotonic()
+                    self.periodic()
+        finally:
+            if self.emu:
+                self.emu.stop()
+
+
+if __name__ == "__main__":
+    if os.geteuid() != 0:
+        sys.exit("padctld runs as root (systemctl enable --now pad-control.service)")
+    Service().run()
