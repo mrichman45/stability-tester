@@ -269,6 +269,7 @@ WinBoat, and Bottles (Flatpak only). Checkup still tests the ones it can and say
 | OneDrive as a folder (rclone) | OneDrive (if you use it) | optional (unticked) |
 | Japanese typing (Fcitx 5 + Mozc) | Japanese typing (Fcitx 5 + Mozc) | automatic |
 | Anki starts (software rendering) and plays card audio | Anki | automatic — only when pacman -Q anki &#124;&#124; pacman -Q anki-bin &#124;&#124; pacman -Q anki-qt5 |
+| Webcam Switch: turn the camera on and off from the panel (stays off after a reboot) | Webcam Switch (software camera switch) | automatic |
 | Gaming stack: Steam, Heroic, Lutris, MangoHud, proton-cachyos, GE-Proton | 6. Gaming | automatic |
 | Bigger NVIDIA shader cache | 6. Gaming | automatic |
 | Pad Control: the DSX replacement (lightbar, adaptive triggers, Xbox mode, remaps, gyro, game profiles, panel widget) | 6. Gaming | automatic |
@@ -335,6 +336,19 @@ restored at login and when the camera switch is turned back on, as long as the s
 systemctl --user enable --now webcam-settings.service
 ```
 If the page disappears after a big KDE update, run `makepkg -sif` in `~/.local/src/kcm-webcam` (Checkup downloads it again if it is missing).
+
+<a id="webcam-switch"></a>
+### Webcam Switch (software camera switch)
+
+A panel widget that turns the camera off and on with one click (step `webcam-switch`). Off works like
+unplugging the camera: no app can open it. Off is remembered: a udev rule keeps the camera off after a
+reboot and when the camera switch on the side is flipped, until you click it back on. Icon: green dot = on, red slash = off, faded = no camera (the camera switch on the side is off).
+
+- Add it: right-click the panel, **Add Widgets**, **Webcam Switch**.
+- Terminal: `webcam status`, `sudo webcam off`, `sudo webcam on`.
+- Files: `/usr/local/bin/webcam`, `/etc/udev/rules.d/90-webcam-switch.rules`, `/etc/sudoers.d/webcam`
+  (lets the widget switch without a password), and the setting `/var/lib/webcam-switch/off`.
+- While it's off, a USB webcam you plug in is blocked too.
 
 ---
 

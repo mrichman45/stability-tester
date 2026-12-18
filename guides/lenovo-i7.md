@@ -70,6 +70,7 @@ Checkup still tests the ones it can and says what to do.
 | Firmware updates (fwupd) | Firmware updates | automatic |
 | Kup backups | Backing up her files | automatic |
 | Printing and scanning | Printers | automatic |
+| Webcam Switch: turn the camera on and off from the panel (stays off after a reboot) | Webcam Switch (software camera switch) | optional (unticked) |
 | Hebrew and Spanish typing and spell check | Hebrew and Spanish typing | automatic |
 | Limine re-signs itself after every snapshot (Secure Boot) | 15. Secure Boot (do this last) | automatic — only when pacman -Q sbctl |
 | Secure Boot is on | 15. Secure Boot (do this last) | you do it; Checkup checks |
@@ -187,6 +188,19 @@ systemctl --user enable --now webcam-settings.service
 ```
 If the page disappears after a big KDE update, run `makepkg -sif` in `~/.local/src/kcm-webcam` (Checkup
 downloads it again if it is missing).
+
+<a id="webcam-switch"></a>
+### Webcam Switch (software camera switch)
+
+A panel widget that turns the camera off and on with one click (step `webcam-switch`, optional). Off works
+like unplugging the camera: no app can open it, and WinBoat can't pass it to Windows. Off is remembered: a udev rule keeps the camera off after
+a reboot, until you click it back on. Icon: green dot = on, red slash = off, faded = no camera.
+
+- Add it: right-click the panel, **Add Widgets**, **Webcam Switch**.
+- Terminal: `webcam status`, `sudo webcam off`, `sudo webcam on`.
+- Files: `/usr/local/bin/webcam`, `/etc/udev/rules.d/90-webcam-switch.rules`, `/etc/sudoers.d/webcam`
+  (lets the widget switch without a password), and the setting `/var/lib/webcam-switch/off`.
+- While it's off, a USB webcam you plug in is blocked too.
 
 ---
 
