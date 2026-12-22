@@ -20,9 +20,10 @@
 #   5. hands the charger state to legion-power, which applies device runtime PM and the other
 #        powertop tunables on battery and reverts them on AC. See that script for what it
 #        touches and, just as importantly, what it refuses to touch (EPP stays with item 3).
-#   6. two small jobs that used to be their own services: the RTX's HDMI audio follows
+#   6. a small job that used to be its own service: the RTX's HDMI audio follows
 #        displays plugged into the RTX (HDMI_AUTO; udev touches /run/legion-system/hdmi on every
-#        plug/unplug), and Lenovo Vantage's GPU reader is re-patched after an update (VANTAGE_PATCH)
+#        plug/unplug)
+#   While Legion Control holds the fans at full speed ($FAN_HOLD exists), the fans are left alone.
 QUIET_CAP=2200000      # kHz (2.2 GHz)
 BALANCED_CAP=3800000   # kHz (3.8 GHz)
 DGPU_WAKE=yes          # no = skip the RTX wake (e.g. BIOS set to Discrete)
@@ -34,7 +35,6 @@ BOOST_ON=80           # °C, CPU or GPU, that switches the boost on
 BOOST_OFF=75           # °C that both must be back at before it switches off
 RED_PL1=125            # W: CPU long-term power cap in red mode on the charger (0 = leave the controller's value)
 HDMI_AUTO=yes          # yes = RTX HDMI audio follows displays plugged into the RTX (was rtx-hdmi-auto.service)
-VANTAGE_PATCH=yes      # yes = re-patch Lenovo Vantage's GPU reader after an update (was vantage-gpu-patch.path)
 SYNC_PROFILE=yes       # no = leave power-profiles-daemon alone (back to launch options)
 POWERD_ON_AC=yes       # no = leave nvidia-powerd to systemd (re-enable the unit if you set this)
 TUNABLES=yes           # no = skip legion-power (device runtime PM etc. on battery)
@@ -47,6 +47,7 @@ NO_TURBO="$SYS/devices/system/cpu/intel_pstate/no_turbo"
 PPCTL=/usr/bin/powerprofilesctl
 SYSTEMCTL=/usr/bin/systemctl
 LEGION_POWER=/usr/local/bin/legion-power
+FAN_HOLD=/run/legion-control/fan-full  # Legion Control: "Fans at full speed" is on
 DGPU=0000:01:00.0      # the RTX, for the "is it already there?" check
 LEG=""                 # the sysfs folder for the Legion module, found at startup
 
@@ -101,6 +102,7 @@ put() {  # write $2 to file $1 only if it exists and differs; a refused write is
 
 set_fans() {  # $1 = unlock (0/1), $2 = full speed (0/1)
   [ "$FAN_CONTROL" = yes ] && [ -n "$LEG" ] || return 0
+  [ -e "$FAN_HOLD" ] && return 0
   put "$LEG/fan_unlock" "$1"
   put "$LEG/fan_fullspeed" "$2"
 }
@@ -187,25 +189,12 @@ check_pl1() {  # red mode on the charger: hold the CPU's long-term cap at RED_PL
 }
 
 EVENTS=/run/legion-system                          # udev leaves event flags here
-VANTAGE_PY=/usr/lib/vantage/daemon/features/sensors.py
 
 hdmi_check() {  # a display was plugged into or out of the RTX (udev touched the flag)
   [ "$HDMI_AUTO" = yes ] && [ -x /usr/local/bin/rtx-hdmi-auto ] || return 0
   [ -e "$EVENTS/hdmi" ] || return 0
   rm -f "$EVENTS/hdmi"
   /usr/local/bin/rtx-hdmi-auto &       # waits 2 s for the link to settle, so it runs on its own
-}
-
-vantage_check() {  # an update replaced Vantage's sensors.py: patch it again, restart vantaged if it was patched
-  [ "$VANTAGE_PATCH" = yes ] && [ -x /usr/local/sbin/vantage-gpu-patch ] || return 0
-  vp_now=$(stat -c %Y "$VANTAGE_PY" 2>/dev/null || echo 0)
-  [ "$vp_now" = "$vp_last" ] && return 0
-  vp_last=$vp_now
-  [ "$vp_now" = 0 ] && return 0
-  if /usr/local/sbin/vantage-gpu-patch >/dev/null 2>&1; then
-    log "Vantage was updated: GPU reader patched again"
-    "$SYSTEMCTL" try-restart vantaged.service
-  fi
 }
 
 apply_mode() {  # returns 1 if the firmware refused the turbo setting (caller retries soon)
@@ -235,7 +224,6 @@ boost=0
 pl1_orig=""
 mkdir -p "$EVENTS"
 [ "$HDMI_AUTO" = yes ] && touch "$EVENTS/hdmi"      # check the displays once at boot
-vp_last=$(stat -c %Y "$VANTAGE_PY" 2>/dev/null || echo 0)
 lasttune=""
 cur=$(cat "$PROFILE" 2>/dev/null); apply_mode "$cur"; last=$cur
 if on_ac; then lastac=ac; else lastac=battery; fi
@@ -259,7 +247,6 @@ while true; do
   check_pl1
   check_boost
   hdmi_check
-  vantage_check
   if [ "$cur" != "$last" ] || [ "$ac" != "$lastac" ] || [ "$n" -ge 15 ] || [ "$retry" -gt 0 ]; then
     [ "$cur" != "$last" ] && log "mode=$cur"
     [ "$ac" != "$lastac" ] && [ -n "$lastac" ] && log "power=$ac"

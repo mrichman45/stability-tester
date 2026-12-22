@@ -206,8 +206,7 @@
       ],
       "services": [
         "cups-browsed.service",
-        "legion-system.service",
-        "vantaged.service"
+        "legion-system.service"
       ],
       "user_services": [],
       "groups": [
