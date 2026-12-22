@@ -349,6 +349,12 @@ reboot and when the camera switch on the side is flipped, until you click it bac
 - Files: `/usr/local/bin/webcam`, `/etc/udev/rules.d/90-webcam-switch.rules`, `/etc/sudoers.d/webcam`
   (lets the widget switch without a password), and the setting `/var/lib/webcam-switch/off`.
 - While it's off, a USB webcam you plug in is blocked too.
+- The camera switch on the side: no driver setting or EC byte records its position, and the camera stays on
+  USB (tested 2026-12-22). Flipping it sends a kernel `change` event on `platform-profile` (two, ~0.6 s apart)
+  with the power mode unchanged, and nothing arrives while idle. With the switch off the camera stays listed
+  but sends no frames (a covered lens still sends dark ones). So `webcam-switch-watch` (a user service), after
+  each flip, asks for 12 frames within 6 s (a switched-off camera sends only 3) and pops up **Camera switch: ON** or **OFF**. If an app is using
+  the camera, or the widget has it off, it says only "Camera switch moved". Fn+Q is ignored (the mode changes).
 
 ---
 
