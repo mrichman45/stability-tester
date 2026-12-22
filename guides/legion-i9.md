@@ -199,23 +199,19 @@ your login shell is fish: `getent passwd $USER | cut -d: -f7` (change it with `c
 <a id="speakers"></a>
 ### Speakers silent or quiet (TAS2781 amplifier)
 
-The Legion's speaker amplifier (Texas Instruments TAS2781) needs a fix on Linux. This laptop uses
-[tas2781-fix-16IRX8H](https://github.com/DanielWeiner/tas2781-fix-16IRX8H), made for the Legion Pro 7 16IRX8H.
-It applies the fix when the sound system starts and again after waking from sleep.
+Since kernel 6.18.57 (LTS), Linux sets up the Legion's speaker amplifiers (Texas Instruments TAS2781) by
+itself, using the calibration Lenovo stored in the laptop at the factory. No extra script is needed.
 
-Install (Checkup's **Speaker fix installed** check does this for you):
-```bash
-sudo pacman -S --needed git jq i2c-tools
-git clone https://github.com/DanielWeiner/tas2781-fix-16IRX8H ~/.local/src/tas2781-fix-16IRX8H
-sudo bash ~/.local/src/tas2781-fix-16IRX8H/tas2781-fix --install    # the script's name in that folder
-systemctl --user enable --now tas2781-fix.service
-```
-Then restart.
+- Check it: `journalctl -k -b | grep -i tas2781` should show the amplifier **bound** and
+  **V1 data without CRC, accepting**, with no errors.
+- Keep `/etc/modprobe.d/audio_disable_powersave.conf` (`power_save=0`). It stops the speakers going silent after idling.
+- Speakers silent: shut down fully (not a restart), wait 10 seconds and turn the laptop on. The amplifiers only
+  start clean after losing power.
 
-- Speakers silent again: `systemctl --user restart tas2781-fix.service`
-- Check it ran: `systemctl --user status tas2781-fix.service` should say **active (exited)**.
-- Remove: `sudo /usr/local/bin/tas2781-fix --uninstall`
-- A future kernel may fix the amplifier by itself; the fix is harmless either way.
+**The old workaround.** Until December 2026 this laptop used `tas2781-fix`, a script that reset both amplifiers and
+set them up by hand. That reset discards the factory calibration, and its author no longer maintains it. The setup step
+**Speaker amplifiers run by the kernel** removes it. Don't use the script's own `--uninstall`: it also deletes the
+power-saving file above. If a kernel ever breaks the speakers, start an older one from the boot menu (Snapshots) first.
 
 ---
 
@@ -254,6 +250,7 @@ enrolment (section 17), Steam/Heroic settings, and Bottles (Flatpak only). Check
 | Every way of starting Steam goes through steam-gpu | intel-run and the Steam menu entry (plumbing for section 3's GPU rules) | automatic — only when [ -e /usr/share/applications/steam.desktop ] |
 | Heroic games pick their GPU when they launch | Heroic: the GPU per game | automatic — only when [ -e ~/.config/heroic/config.json ] |
 | Eden (Switch emulator) in the menu, on the GPU rules | Eden (Switch emulator) | automatic — only when [ -e ~/Applications/Eden.AppImage ] |
+| Speaker amplifiers run by the kernel (old tas2781-fix removed) | Speakers | automatic — only on kernel 6.18.57 or newer |
 | Speakers never go to sleep (no silence after Bluetooth) | Speakers: no sound after switching from Bluetooth | automatic |
 | Built-in mic: fan noise removed | Mic: remove fan noise | automatic |
 | Dock mic: keyboard and fan noise removed | Bluetooth headset (Galaxy Buds3 Pro) | automatic |
@@ -676,11 +673,6 @@ sudo pacman -Rns alsa-tools noisetorch
 sudo systemctl enable --now cups-browsed.service
 sudo systemctl enable --now legion-system.service
 sudo systemctl enable --now vantaged.service
-```
-
-**Your services**
-```bash
-systemctl --user enable --now tas2781-fix.service
 ```
 
 **Groups** (log out and back in afterwards)

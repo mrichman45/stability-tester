@@ -209,9 +209,7 @@
         "legion-system.service",
         "vantaged.service"
       ],
-      "user_services": [
-        "tas2781-fix.service"
-      ],
+      "user_services": [],
       "groups": [
         "nopasswdlogin"
       ],
