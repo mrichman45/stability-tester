@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Hardware** | Mini-ITX desktop: ASRock B550M-ITX/ac, AMD Ryzen 7 5700G (8 cores, 16 threads) with Radeon graphics, 64 GB RAM, Windows 11 IoT LTSC on the NVMe drive and CachyOS on the Samsung 860 QVO SSD. The board's HDMI port is broken: the three monitors run from DisplayPort through an MST hub |
+| **Hardware** | Mini-ITX desktop: ASRock B550M-ITX/ac, AMD Ryzen 7 5700G (8 cores, 16 threads) with Radeon graphics, 64 GB RAM. CachyOS is on the NVMe drive, where it replaced Windows; the Samsung 860 QVO SSD holds the copy of the old Windows files. The board's HDMI port is broken: the monitors run from DisplayPort through an MST hub, or one of them from a Trigger 6 USB display adapter |
 | **System** | CachyOS, KDE Plasma |
 | **Checkup profile** | `office-5700g` in [`machines.json`](../machines.json) |
 
@@ -23,16 +23,33 @@ and checks.
 
 Every step below is a file in `steps/office-5700g/`: a test that says whether it's done, and the
 commands that do it. **Set up this laptop** runs every step that isn't done, with one password prompt;
-steps already done are skipped.
+steps already done are skipped. Optional steps start unticked; `checkup-cli apply --optional` includes them.
 
 | Step | Guide section | How |
 |---|---|---|
+| Monitor on the Trigger 6 USB display adapter (open-source mct_t6 driver) | Trigger 6 USB display adapter | optional (unticked) — only with the adapter plugged in |
 | Runs for weeks without a restart (kernel updates don't break it, never sleeps) | 16. Updates and staying stable | automatic |
 | Restarts by itself after a freeze or crash; drive warnings and monthly data check | Very high uptime | automatic |
 | Shuts down cleanly before the UPS battery runs out | Very high uptime | automatic — only when a UPS is connected by USB |
 | Keyboard filter: no more double letters from worn switches, on any keyboard you connect | Keyboards that type letters twice | automatic |
 
 Checkup also checks updates, the LTS kernel, Secure Boot, NTFS tools and DNS.
+
+---
+## Trigger 6 USB display adapter
+
+Step `trigger6` (optional) installs [mct_t6](https://github.com/projector22/Linux-driver-for-MCT-Trigger-6-USB-displays),
+an open-source driver for USB display adapters with MCT's Trigger 6 chip. It appears only while the adapter is plugged in.
+
+- **The ID:** Windows shows `0711:5621`, which is a stand-in its driver creates. On Linux, `lsusb -d 0711:` shows the
+  real one. The driver accepts `0711:5600`-`561f` and `5650`-`565f`.
+- **How far to trust it:** early software, tested by its author on a j5create dock and not on this adapter. Use it for a
+  week, screens turning off overnight included, before relying on it for a hearing. An MST hub on the DisplayPort is
+  the safer way.
+- **Limits:** 1080p at 60 Hz, no HDMI sound, one monitor per video socket.
+- **Pinned:** release 0.2.2 at a fixed commit, because it runs inside the kernel. DKMS rebuilds it for each new kernel.
+- **Black screen:** `dkms status`, `lsmod | grep mct_t6`, `sudo dmesg | grep mct_t6`, then another USB 3 port.
+- **Remove it:** unplug the adapter, `sudo pacman -Rns mct-t6-dkms`, restart.
 
 ---
 ## 16. Updates and staying stable
