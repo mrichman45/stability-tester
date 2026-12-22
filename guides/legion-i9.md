@@ -273,7 +273,7 @@ WinBoat, and Bottles (Flatpak only). Checkup still tests the ones it can and say
 | Gaming stack: Steam, Heroic, Lutris, MangoHud, proton-cachyos, GE-Proton | 6. Gaming | automatic |
 | Bigger NVIDIA shader cache | 6. Gaming | automatic |
 | Pad Control: the DSX replacement (lightbar, adaptive triggers, Xbox mode, remaps, gyro, game profiles, panel widget) | 6. Gaming | automatic |
-| Lenovo Fn keys like on Windows, with an on-screen display (Fn+Q, Fn+R, Fn+Space, Fn+Esc, Fn+PrtSc, Fn+N, Fn+F9, one calculator for Fn+F12) | Lenovo Fn keys and on-screen display | automatic |
+| Lenovo Fn keys like on Windows (Lenovo Hotkeys): on-screen display for Fn+Q, Fn+R, Fn+Space, Fn+Esc, Fn+F4, Fn+F8, Fn+F10, Caps Lock, Num Lock; Fn+PrtSc, Fn+N, Fn+F9; one calculator for Fn+F12 | Lenovo Fn keys and on-screen display | automatic |
 | Games capped at 60 FPS (Shift+F1: 144, then no cap) | Frame rate cap | automatic |
 | The Convergence: Seamless Co-op or Solo picker | Step 7: Choose Seamless Co-op or Solo each launch | optional (unticked) — only when [ -d ~/Games/ConvergenceER ] |
 | WinBoat with working USB passthrough | 9. WinBoat: Windows apps, with your shares | optional (unticked) |
@@ -341,8 +341,8 @@ If the page disappears after a big KDE update, run `makepkg -sif` in `~/.local/s
 <a id="fn-keys"></a>
 ### Lenovo Fn keys and on-screen display
 
-Step `fn-keys`: `legion-fn`, a user service, makes the Lenovo keys do what they do on Windows and shows
-Plasma's on-screen display (the volume bubble) for them:
+Step `fn-keys`: `legion-fn`, a user service, is the Linux counterpart of Lenovo's Windows app **Lenovo Hotkeys**:
+the Lenovo keys do what they do on Windows and show Plasma's on-screen display (the volume bubble):
 
 | Keys | What happens |
 |---|---|
@@ -353,14 +353,18 @@ Plasma's on-screen display (the volume bubble) for them:
 | Fn+PrtSc | Area screenshot with Spectacle, like the Snipping Tool |
 | Fn+N | A notification with the model, machine type, serial number and BIOS version |
 | Fn+F9 | Lenovo Smart Key (on Windows, Lenovo's quick-launch panel): opens btop, the system monitor, in Konsole |
+| Fn+F4 | Plasma mutes the microphone; the bubble shows muted or on |
+| Fn+F8 | Airplane mode; the bubble shows on or off (`/sys/class/rfkill`) |
+| Fn+F10 | Touchpad: the key only ever sends "touchpad off", so `legion-fn` toggles it through KWin, like Windows |
+| Caps Lock, Num Lock | A bubble when either changes, read from the keyboard's own lights (`/sys/class/leds/input*::capslock`) |
 | Fn+F12 | The Calculator key: KCalc. One press used to open two KCalc windows at once (the key arrives once); `/usr/local/bin/kcalc` (found before `/usr/bin/kcalc`) now starts it only if it isn't already running |
 
 Fn+R, Fn+Space, Fn+Esc, Fn+PrtSc and Fn+N arrive on the **Legion WMI hotkeys** input device (scan codes
 0x10, 0x25, 0x02, 0x2d, 0x2a, and 0x01 for Fn+F9; found with a key test on 2026-12-22). The serial number is
 root-only by default; `/etc/tmpfiles.d/legion-serial.conf` makes that one value readable at each boot. `/etc/udev/rules.d/70-legion-fn-keys.rules`
-gives the logged-in user access to that one device, so nothing runs as root. Fn+Q sends no key; its mode
-change shows in `/sys/firmware/acpi/platform_profile`. Fn+F1 (mute), Fn+F4 (mic mute), Fn+F8 (airplane mode)
-and Fn+F10 (touchpad) are standard keys that Plasma handles itself. Logs: `journalctl --user -u legion-fn`.
+gives the logged-in user access to that device and to **Ideapad extra buttons** (Fn+F4 `KEY_MICMUTE`, Fn+F8
+`KEY_RFKILL`, Fn+F10 `KEY_TOUCHPAD_OFF`), neither of which carries ordinary typing, so nothing runs as root. Fn+Q sends no key; its mode
+change shows in `/sys/firmware/acpi/platform_profile`. Fn+F1 (mute), volume and brightness are standard keys with Plasma's own bubbles. Logs: `journalctl --user -u legion-fn`.
 
 <a id="webcam-switch"></a>
 ### Webcam Switch (software camera switch)
