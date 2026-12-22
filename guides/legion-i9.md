@@ -231,8 +231,7 @@ username, drive IDs and network replaced by placeholders. Optional steps start u
 
 Not automated, because they happen outside CachyOS or in another app's window: the BIOS settings
 (install step 1), the installer itself (install steps 2–6), Secure Boot's Setup Mode and key
-enrolment (section 17), Steam/Heroic settings, the Windows side of
-WinBoat, and Bottles (Flatpak only). Checkup still tests the ones it can and says what to do.
+enrolment (section 17), Steam/Heroic settings, and Bottles (Flatpak only). Checkup still tests the ones it can and says what to do.
 
 | Step | Guide section | How |
 |---|---|---|
@@ -277,7 +276,6 @@ WinBoat, and Bottles (Flatpak only). Checkup still tests the ones it can and say
 | Keyboard filter: no more double letters from worn switches, on any keyboard you connect | Keyboards that type letters twice | automatic |
 | Games capped at 60 FPS (Shift+F1: 144, then no cap) | Frame rate cap | automatic |
 | The Convergence: Seamless Co-op or Solo picker | Step 7: Choose Seamless Co-op or Solo each launch | optional (unticked) — only when [ -d ~/Games/ConvergenceER ] |
-| WinBoat with working USB passthrough | 9. WinBoat: Windows apps, with your shares | optional (unticked) |
 | legion-integrity (is the system intact?) | Integrity check | automatic |
 | pacman checks for free space before updating | Config files pacman left as .pacnew | automatic |
 | No outdated NVIDIA options at boot | Leftover NVIDIA options after an update | automatic — only when ls /etc/modprobe.d/*.conf |
@@ -867,11 +865,6 @@ Entries below are added automatically by Checkup when a problem it found has bee
 - **Problem:** Your 98-dock-mic.conf is different from the guide's; it's left as it is.
 - **Fix:** Fixed outside Checkup
 - **More:** [Dock mic: keyboard and fan noise removed](#set-up-this-laptop-the-guide-s-steps)
-
-### 2026-11-23 · Lenovo Legion i9 · WinBoat with working USB passthrough
-- **Problem:** Missing: winboat-usb
-- **Fix:** Fixed outside Checkup
-- **More:** [WinBoat with working USB passthrough](#set-up-this-laptop-the-guide-s-steps)
 
 
 

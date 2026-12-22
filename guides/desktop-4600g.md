@@ -19,7 +19,7 @@ Checkup found gets fixed, it adds an entry to the [Fix log](#fix-log) at the bot
 **What to expect.** A simple everyday computer for someone who isn't technical: Firefox, LibreOffice,
 USB sticks, and updates from an icon near the clock. It runs **Cinnamon**, not KDE: it looks and
 behaves like Windows, with fewer settings to get lost in. Everything in it is AMD or Realtek and works on Linux without
-drivers. There's no NVIDIA card, so none of the laptops' GPU switching applies, and no WinBoat. It is
+drivers. There's no NVIDIA card, so none of the laptops' GPU switching applies. It is
 set up to be dull and reliable: the LTS kernel, official packages only, and a restore point before
 every update. [For the person using this computer](#for-the-person-using-this-computer) is the page
 written for him.
