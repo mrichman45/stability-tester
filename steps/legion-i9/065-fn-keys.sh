@@ -10,10 +10,7 @@ check() {
   same_as "$(F legion-fn.service)" ~/.config/systemd/user/legion-fn.service || return
   same_as "$(F legion-serial.conf)" /etc/tmpfiles.d/legion-serial.conf || return
   # keyfx (if installed) owns Fn+F9/F12: btop, and no second calculator next to Plasma's KCalc shortcut
-  if [ -f ~/.config/keyfx/config.toml ]; then
-    grep -q '^f12 = "off"' ~/.config/keyfx/config.toml || { echo "keyfx and Plasma both open a calculator on Fn+F12"; return 1; }
-    grep -q '^f9 = "command:konsole -e btop"' ~/.config/keyfx/config.toml || { echo "Fn+F9 isn't set to btop in keyfx"; return 1; }
-  fi
+  python3 "$(F keyfx-fn-keys)" --check || return
   [ ! -e /usr/local/bin/kcalc ] && [ ! -e /usr/local/bin/kcalc-once ] || { echo "the withdrawn KCalc wrapper is still installed"; return 1; }
   need_user_on legion-fn.service
 }
@@ -31,6 +28,5 @@ systemctl --user enable legion-fn.service
 systemctl --user restart legion-fn.service
 sudo rm -f /usr/local/bin/kcalc /usr/local/bin/kcalc-once
 ! grep -qs 'kcalc-once' ~/.local/share/applications/org.kde.kcalc.desktop || rm -f ~/.local/share/applications/org.kde.kcalc.desktop
-[ ! -f ~/.config/keyfx/config.toml ] || sed -i -E 's/^f12 = .*/f12 = "off"/; s/^f9 = .*/f9 = "command:konsole -e btop"/' ~/.config/keyfx/config.toml
-[ ! -f ~/.config/keyfx/config.toml ] || systemctl --user restart keyfx.service
+python3 $R/keyfx-fn-keys
 }
