@@ -235,10 +235,6 @@ wake_speakers() {
   last_wake=$now
   profile=$(pactl --format=json list cards | jq -r --arg c "$CARD" '.[] | select(.name==$c) | .active_profile')
   if [[ -z $profile || $profile == off ]]; then log "speaker card not found"; return; fi
-  pactl set-card-profile "$CARD" off
-  sleep 1
-  pactl set-card-profile "$CARD" "$profile"
-  sleep 1
   builtin_on
   pactl set-default-sink "$SPEAKERS" 2>/dev/null
   pactl set-default-source "$BUILTIN_MIC" 2>/dev/null
@@ -246,7 +242,7 @@ wake_speakers() {
   move_outs "$SPEAKERS"
   rm -f "$AUTO_FLAG"
   last_wake=$(date +%s)
-  log "speakers re-initialised"
+  log "speakers resumed without reset"
 }
 
 auto_call_start() {  # $1 = new mic stream id
