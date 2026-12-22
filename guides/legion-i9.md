@@ -112,7 +112,7 @@ The kernel this laptop should use is set by `"kernel"` in `machines.json`; chang
 **If a newer kernel is ever needed** (a new game or device that needs it), switch safely:
 ```bash
 sudo pacman -S linux-cachyos linux-cachyos-headers linux-cachyos-nvidia-open
-sudo sbctl verify                       # Limine (/boot/EFI/BOOT/BOOTX64.EFI) must be ✓; see Secure Boot below
+sudo sbctl verify                       # Limine (/boot/EFI/limine/limine_x64.efi) must be ✓; see Secure Boot below
 # reboot, choose the new kernel, check `uname -r` and run Checkup's profile test, then:
 sudo pacman -Rns linux-cachyos-lts linux-cachyos-lts-headers linux-cachyos-lts-nvidia-open
 ```
@@ -126,15 +126,20 @@ journalctl -b -p err --no-pager | grep -iE 'firmware|driver|not supported|failed
 <a id="secure-boot"></a>
 ### Secure Boot after a kernel or bootloader update
 
-Only Limine's own program (`/boot/EFI/BOOT/BOOTX64.EFI`) is signed with your key. Limine then checks
+Only Limine's own program (`/boot/EFI/limine/limine_x64.efi`) is signed with your key. Limine then checks
 every kernel against fingerprints stored in its signed settings, so kernels don't need signing
 (Checkup's step *Limine re-signs itself after every snapshot* sets this up). After an update that
 includes the kernel (`linux-cachyos-lts`) **or the bootloader** (`limine`), sbctl re-signs Limine and
 `limine-update` records the new kernel's fingerprint. To check before rebooting:
 ```bash
-sudo sbctl verify                      # /boot/EFI/BOOT/BOOTX64.EFI should be ✓ signed
+sudo sbctl verify                      # /boot/EFI/limine/limine_x64.efi should be ✓ signed
 ```
 The NVIDIA driver doesn't need signing in this setup.
+
+The laptop starts from `/boot/EFI/limine/limine_x64.efi` (`sudo efibootmgr`: the line matching `BootCurrent`).
+`/boot/EFI/BOOT/BOOTX64.EFI` is only a backup copy, and updates don't refresh it. After a kernel or Limine
+update, `sudo stat -c '%y  %n' /boot/limine.conf /boot/EFI/limine/limine_x64.efi` should show the same time for
+both, or a newer one for `limine_x64.efi`. If not, run `sudo limine-enroll-config` before restarting.
 
 `sbctl verify` also marks other files as not signed. Leave these alone (Checkup ignores them):
 - **Kernels and snapshot kernels** under `/boot` (outside `/boot/EFI`). Signing changes the file, so its
