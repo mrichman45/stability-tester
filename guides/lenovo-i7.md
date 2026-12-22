@@ -45,7 +45,7 @@ prompt; steps already done are skipped. A file changed on this laptop is never o
 offers to save that version to the repo instead, with usernames, drive IDs and the home network
 replaced by placeholders. Optional steps start unticked; `checkup-cli apply --optional` includes them.
 
-Not automated, because they happen outside CachyOS or inside another app: the installer itself (install steps 1–6), the BIOS settings (virtualization on, VMD off, Secure Boot off), WinBoat's own Windows setup, the Discover update settings, the keyboard layout switching shortcut, and Secure Boot's Setup Mode and key enrolment (section 15).
+Not automated, because they happen outside CachyOS or inside another app: the installer itself (install steps 1–6), the BIOS settings (VMD off, Secure Boot off), the Discover update settings, the keyboard layout switching shortcut, and Secure Boot's Setup Mode and key enrolment (section 15).
 Checkup still tests the ones it can and says what to do.
 
 | Step | Guide section | How |
@@ -58,10 +58,6 @@ Checkup still tests the ones it can and says what to do.
 | Hardware video on the Intel GPU (and Spectacle recording) | 10. Intel graphics and video | automatic |
 | VLC with all plugins | VLC with all plugins | automatic |
 | NTFS USB drives open even after Windows (in-use mark cleared automatically) | USB drives that won't open after Windows | automatic |
-| WinBoat, Docker and FreeRDP | 12. WinBoat: Windows apps | automatic |
-| Virtualization (KVM) is on for WinBoat | Install | you do it; Checkup checks |
-| Transfer folder shared with Windows | Moving files from a flash drive into Windows | automatic — only when pacman -Q winboat |
-| WinBoat's USB Passthrough panel works (camera, drives) | Making the USB Passthrough panel work | automatic — only when pacman -Q winboat |
 | Hibernation (16 GiB swapfile, resume from it) | 13. Hibernation | optional (unticked) |
 | Battery stops charging early (lasts for years) | Stop charging at 60% | automatic — only when ls /sys/bus/platform/drivers/ideapad_acpi/*/conservation_mode |
 | Low-power settings at every start (lenovo-power) | A few power settings | automatic |
@@ -135,53 +131,20 @@ To set the logo in fastfetch's own config instead: `fastfetch --gen-config`, the
 
 ---
 
-## Docker
-
-<a id="docker"></a>
-### Docker daemon not running / user not in docker group
-
-**Cause:** Docker wasn't installed through pacman, so the `docker` group didn't exist either.
-**Fix:**
-```bash
-sudo pacman -S docker
-sudo systemctl enable --now docker.service
-sudo usermod -aG docker <your-username>
-```
-Then **log out and back in** (or reboot). Test with `docker run hello-world`.
-
----
-
-## Media
-
-<a id="vlc"></a>
-### VLC: "Codec not supported" for h264 or DTS
-
-**Cause:** Arch split VLC's plugins into separate packages.
-**Fix:**
-```bash
-sudo pacman -S vlc-plugins-all      # or just: vlc-plugin-ffmpeg
-rm -rf ~/.cache/vlc                 # if it still complains
-```
-
----
-
-## Camera
-
 <a id="webcam"></a>
 ### Webcam not detected
 
 1. Check the camera isn't switched off: the privacy shutter over the lens, or the camera key in the top row
    (the one with a camera icon) if this model has one.
 2. `ls /dev/video*` should list `/dev/video0` (`video1` is metadata).
-3. Test with `guvcview`. Only one app can use the camera at a time, and **a camera handed to Windows in
-   WinBoat disappears from Linux** until it is removed from WinBoat's USB Passthrough list.
+3. Test with `guvcview`. Only one app can use the camera at a time.
 
 <a id="kcm-webcam"></a>
 ### Webcam settings page in System Settings
 
 Installed from [kcm-webcam](https://github.com/mrichman45/kcm-webcam): **System Settings → Webcam** sets
 brightness, exposure and the rest. Settings saved with **Apply** are restored at login and when the camera
-comes back from Windows, as long as the service is enabled:
+is reconnected, as long as the service is enabled:
 ```bash
 git clone https://github.com/mrichman45/kcm-webcam ~/.local/src/kcm-webcam
 cd ~/.local/src/kcm-webcam && makepkg -si
@@ -194,7 +157,7 @@ downloads it again if it is missing).
 ### Webcam Switch (software camera switch)
 
 A panel widget that turns the camera off and on with one click (step `webcam-switch`, optional). Off works
-like unplugging the camera: no app can open it, and WinBoat can't pass it to Windows. Off is remembered: a udev rule keeps the camera off after
+like unplugging the camera: no app can open it. Off is remembered: a udev rule keeps the camera off after
 a reboot, until you click it back on. Icon: green dot = on, red slash = off, faded = no camera.
 
 - Add it: right-click the panel, **Add Widgets**, **Webcam Switch**.
@@ -424,11 +387,6 @@ Entries below are added automatically by Checkup when a problem it found has bee
 - **Problem:** Missing packages: cachyos-themes-sddm sddm-kcm
 - **Fix:** CachyOS login screen and desktop theme
 - **More:** [CachyOS login screen and desktop theme](#set-up-this-laptop-the-guide-s-steps)
-
-### 2026-12-03 · Lenovo i7-13620H · Transfer folder shared with Windows
-- **Problem:** There's no ~/Transfer folder for moving files into Windows
-- **Fix:** Transfer folder shared with Windows
-- **More:** [Transfer folder shared with Windows](#set-up-this-laptop-the-guide-s-steps)
 
 ### 2026-12-03 · Lenovo i7-13620H · Hibernation (16 GiB swapfile, resume from it)
 - **Problem:** There's no swapfile, so the laptop can't hibernate
