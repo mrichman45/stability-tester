@@ -10,7 +10,7 @@ of Lenovo's "Lenovo Hotkeys" app.
   Fn+N      device information: model, machine type, serial number, BIOS
   Fn+F4     mic mute: shows whether the microphone is now muted
   Fn+F8     airplane mode: shows on or off
-  Fn+F10    touchpad: the key only ever sends "off"; here it toggles, like on Windows
+  Fn+F10    touchpad: the firmware switches it and says "on" or "off"; KDE's own switch follows
   Caps Lock / Num Lock: shows on or off (read from the keyboard's lights)
 
 Fn+Space, Fn+F9, Fn+F11 and Fn+F12 belong to keyfx (the keyboard-lighting service, 2026-12-07),
@@ -19,7 +19,7 @@ so they're left alone here: one owner per key.
 Fn+R, Fn+Esc, Fn+PrtSc and Fn+N arrive on the "Legion WMI hotkeys" input device
 (scan codes 0x10, 0x02, 0x2d, 0x2a; tested 2026-12-22). A udev rule gives the logged-in
 user access to that device and to "Ideapad extra buttons" (Fn+F4 KEY_MICMUTE, Fn+F8 KEY_RFKILL,
-Fn+F10 KEY_TOUCHPAD_OFF); neither carries ordinary typing. Fn+Q sends no key: its mode change
+Fn+F10 KEY_TOUCHPAD_ON/_OFF); neither carries ordinary typing. Fn+Q sends no key: its mode change
 shows in platform_profile.
 Runs as the user (legion-fn.service). Standard library only.
 """
@@ -35,7 +35,7 @@ RFKILL = f"{SYS}/class/rfkill"
 KEY_RFKILL, KEY_MICMUTE = 247, 248
 KEY_TOUCHPAD_TOGGLE, KEY_TOUCHPAD_ON, KEY_TOUCHPAD_OFF = 530, 531, 532
 KEYCODES = {KEY_MICMUTE: "micmute", KEY_RFKILL: "airplane", KEY_TOUCHPAD_TOGGLE: "touchpad",
-            KEY_TOUCHPAD_ON: "touchpad", KEY_TOUCHPAD_OFF: "touchpad"}
+            KEY_TOUCHPAD_ON: "touchpad-on", KEY_TOUCHPAD_OFF: "touchpad-off"}
 EV_KEY, EV_MSC, MSC_SCAN = 1, 4, 4
 FMT = "llHHi"; SIZE = struct.calcsize(FMT)
 # Fn+Space (0x25) and Fn+F9 (0x01) arrive here too but belong to keyfx
@@ -198,30 +198,19 @@ def touchpad_enabled(path):
     return None if not r or r.returncode != 0 else ("true" in r.stdout)
 
 
-TOUCHPAD_STATE = {"on": None}   # what this service last set, so "off" presses can toggle
-
-
-def touchpad():
-    """Fn+F10 only ever sends "touchpad off"; Windows toggles. KWin may already have acted on the
-    key (its "Disable Touchpad" shortcut) by the time this runs, so the state read now can be
-    "off" because of this very press. So: on now -> off; off now and it was off before this press
-    (as this service last left it) -> on; off now but it was on before -> KWin just turned it
-    off, keep it off."""
+def touchpad(want=None):
+    """Fn+F10 flips a switch in the firmware (2026-12-22: /sys/kernel/debug/ideapad/status went from
+    on to off), and the driver then sends ON or OFF to match it. So KDE's own switch is set to the
+    same, never toggled: when each was toggled by itself, KDE could say "on" while the firmware
+    let no touches through. want=None is for a plain toggle key."""
     pads = kwin_touchpads()
     if not pads:
         osd("input-touchpad", "Touchpad: not found"); return
-    now = touchpad_enabled(pads[0])
-    before = TOUCHPAD_STATE["on"]
-    if now is None:
-        want = not (before if before is not None else True)
-    elif now:
-        want = False
-    else:
-        want = before is False
+    if want is None:
+        want = touchpad_enabled(pads[0]) is False
     for path in pads:
         run("gdbus", "call", "--session", "--dest", "org.kde.KWin", "--object-path", path, "--method",
             "org.freedesktop.DBus.Properties.Set", "org.kde.KWin.InputDevice", "enabled", f"<{str(want).lower()}>", timeout=5)
-    TOUCHPAD_STATE["on"] = want
     osd("input-touchpad-on" if want else "input-touchpad-off", "Touchpad on" if want else "Touchpad off")
 
 
@@ -232,7 +221,8 @@ def led_state(kind):
     return None if not vals else any(int(v) > 0 for v in vals)
 
 
-HANDLERS = {"micmute": mic_mute, "airplane": airplane, "touchpad": touchpad, "refresh": refresh_toggle, "fnlock": fn_lock, "snip": snip, "info": device_info}
+HANDLERS = {"micmute": mic_mute, "airplane": airplane, "touchpad": touchpad,
+            "touchpad-on": lambda: touchpad(True), "touchpad-off": lambda: touchpad(False), "refresh": refresh_toggle, "fnlock": fn_lock, "snip": snip, "info": device_info}
 
 
 # ---------- the input devices, the power mode and the lock lights ----------
