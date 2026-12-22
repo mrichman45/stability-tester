@@ -28,6 +28,8 @@ steps already done are skipped.
 | Step | Guide section | How |
 |---|---|---|
 | Runs for weeks without a restart (kernel updates don't break it, never sleeps) | 16. Updates and staying stable | automatic |
+| Restarts by itself after a freeze or crash; drive warnings and monthly data check | Very high uptime | automatic |
+| Shuts down cleanly before the UPS battery runs out | Very high uptime | automatic — only when a UPS is connected by USB |
 | Keyboard filter: no more double letters from worn switches, on any keyboard you connect | Keyboards that type letters twice | automatic |
 
 Checkup also checks updates, the LTS kernel, Secure Boot, NTFS tools and DNS.
@@ -45,6 +47,18 @@ This computer stays on for weeks at a time, so it's set up to keep working betwe
 - **Sleep is masked** (`sleep`, `suspend`, `hibernate`, `hybrid-sleep`): the screens still turn off, but
   the computer never sleeps, so File Dump and the printer stay connected.
 - **fstrim.timer** trims the SSDs weekly.
+
+### Very high uptime
+
+The Office Desktop guide has the full list, including what Checkup can't do: the BIOS settings (**Restore on
+AC/Power Loss: Power On**, **Power Supply Idle Control: Typical Current Idle**, memory at 3200), the UPS itself
+and the monthly planned restart. Checkup does these parts:
+
+- **`self-recovery`** loads the board's watchdog (`sp5100_tco`, which CachyOS blacklists) and has systemd feed it.
+  If Linux stops answering for 60 seconds, the board restarts the computer; a kernel crash restarts it after 10.
+  It also turns on drive warnings and the monthly scrub. Check: `sudo wdctl` and
+  `systemctl show -p WatchdogDevice`.
+- **`ups-shutdown`** (only with a UPS on USB) shuts down at 20% battery instead of about 2%.
 
 Restart after a kernel or graphics update when it's convenient (Checkup's "reboot" check says when one
 is waiting); everything keeps working until then.
