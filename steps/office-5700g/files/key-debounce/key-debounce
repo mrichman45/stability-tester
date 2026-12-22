@@ -24,10 +24,11 @@ It never records what is typed: the log only gets totals per key, hourly and on 
 Runs as root (key-debounce.service), without network access. Standard library only.
 Usage: key-debounce [--ms 45] [--builtin] [--skip NAME]...
 """
-import fcntl, glob, os, re, select, signal, struct, sys, threading, time
+import errno, fcntl, glob, os, re, select, signal, struct, sys, threading, time
 
 MS = 45                                  # a real second tap takes longer than this
 CLOSE = 0.090                            # repeats slower than MS but faster than this are counted, not dropped
+RETRY = 5                                # seconds between tries while another program holds a keyboard
 BUILTIN = ("ITE Device(8258)",)          # the Legion's own (USB inside); other laptops' are known by their bus
 NOT_TYPING = re.compile(r"yubi|security key|barcode|scanner", re.I)
 NEEDED = {28, 57} | set(range(16, 26)) | set(range(30, 39)) | set(range(44, 51))   # Enter, Space, A-Z
@@ -256,7 +257,7 @@ class Keyboard(threading.Thread):
         self.d, self.stop, self.quit_fd = d, stop, quit_fd
         self.label = read(f"{d}/device/name")
         self.deb = Debouncer(seconds)
-        self.failed = False
+        self.failed = self.busy = False
         self.start()
 
     def run(self):
@@ -276,8 +277,9 @@ class Keyboard(threading.Thread):
             log(f"filtering {self.label} ({os.path.basename(self.d)})")
             pump(src, virt, self.deb, self.quit_fd)
         except Exception as e:                           # one keyboard's trouble never stops the others
-            self.failed = os.path.exists(self.d)
-            log(f"{self.label}: {e}" + (" - it stays unfiltered" if self.failed else ""))
+            self.busy = getattr(e, "errno", None) == errno.EBUSY
+            self.failed = os.path.exists(self.d) and not self.busy
+            if not self.busy: log(f"{self.label}: {e}" + (" - it stays unfiltered" if self.failed else ""))
         finally:
             for close in (virt and virt.close, src is not None and (lambda: os.close(src))):   # gives it back
                 try:
@@ -297,17 +299,22 @@ def main():
         signal.signal(sig, lambda *_: stop.set())
     signal.signal(signal.SIGUSR1, lambda *_: report.set())
     log(f"dropping repeats within {ms:g} ms of letting go, on every keyboard that gets connected")
-    boards, given_up, next_total = {}, set(), time.monotonic() + 3600
+    boards, given_up, retry, next_total = {}, set(), {}, time.monotonic() + 3600
     while not stop.is_set():
         present = set(glob.glob("/sys/class/input/event*"))
         for d, k in list(boards.items()):
             if not k.is_alive():
                 if k.failed: given_up.add(d)
+                elif k.busy:
+                    if d not in retry:
+                        log(f"{k.label}: another program has taken this keyboard over; trying again until it lets go")
+                    retry[d] = time.monotonic() + RETRY
                 else: log(f"{k.label}: disconnected")
                 del boards[d]
         given_up &= present                              # plugged in again: try again
+        retry = {d: t for d, t in retry.items() if d in present}
         for d in sorted(present - set(boards) - given_up):
-            if wanted(d, "--builtin" in args, after("--skip")):
+            if retry.get(d, 0) <= time.monotonic() and wanted(d, "--builtin" in args, after("--skip")):
                 boards[d] = Keyboard(d, ms / 1000, stop, quit_r)
         if report.is_set() or time.monotonic() >= next_total:
             report.clear(); next_total = time.monotonic() + 3600
