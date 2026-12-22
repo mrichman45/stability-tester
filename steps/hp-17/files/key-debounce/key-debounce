@@ -23,13 +23,17 @@ If this stops or crashes, the kernel hands the keyboards back and they type unfi
 It never records what is typed: the log only gets totals per key, hourly and on SIGUSR1.
 Runs as root (key-debounce.service), without network access. Standard library only.
 Usage: key-debounce [--ms 45] [--key KEY=MS]... [--builtin] [--skip NAME]...
-  --key B=125   a longer limit for one badly worn key. Real double presses of that key faster than
-                this are lost too, so use it for a key that needs it, not for all of them.
+  --key B=125   a longer limit for one badly worn letter. Repeats between --ms and this are too slow
+                to be surely a bounce, so the spelling decides (hunspell's dictionaries, any language
+                installed): "rabbit" keeps its bb, "bbird" becomes bird. The second letter waits for
+                the next key, or 250 ms. What no dictionary knows (passwords, codes) gets one letter.
+                Digits never get a longer limit: nothing can tell whether the 77 in 177 is right.
 """
 import errno, fcntl, glob, os, re, select, signal, struct, sys, threading, time
 
 MS = 45                                  # a real second tap takes longer than this
 CLOSE = 0.130                            # repeats slower than MS but faster than this are counted, not dropped
+ASK = 0.250                              # how long a doubtful repeat waits for the next key
 RETRY = 5                                # seconds between tries while another program holds a keyboard
 BUILTIN = ("ITE Device(8258)",)          # the Legion's own (USB inside); other laptops' are known by their bus
 NOT_TYPING = re.compile(r"yubi|security key|barcode|scanner", re.I)
@@ -37,6 +41,11 @@ NEEDED = {28, 57} | set(range(16, 26)) | set(range(30, 39)) | set(range(44, 51))
 FMT = "llHHi"; SIZE = struct.calcsize(FMT)
 EV_SYN, EV_KEY, EV_REL, EV_LED, EV_REP = 0, 1, 2, 0x11, 0x14
 SYN_DROPPED = 3
+DIGITS = set(range(2, 12)) | {71, 72, 73, 75, 76, 77, 79, 80, 81, 82}
+LETTERS = dict(zip("qwertyuiopasdfghjklzxcvbnm", [*range(16, 26), *range(30, 39), *range(44, 51)]))
+EVERYDAY = {"cabbage", "fiber"}         # common words that lose to rarer ones (cabaret, fibbed) in a plain count
+HEBREW = dict(zip("קראטוןםפשדגכעיחלךזסבהנמצ", [*range(18, 26), *range(30, 39), *range(44, 51)]))   # not \u05e3 \u05ea \u05e5: on ; , .
+START, CASE = {15, 28, 57, 96, 12, 40, 51, 52, 53}, {42, 54}   # a word starts after these; Shift doesn't end one
 MODIFIERS = {29, 42, 54, 56, 97, 100, 125, 126}
 # numbers from linux/input.h and linux/uinput.h (the uinput ones as in Pad Control)
 EVIOCGRAB, EVIOCSCLOCKID, EVIOCGKEY96 = 0x40044590, 0x400445A0, 0x80604518
@@ -57,10 +66,80 @@ def read(path):
         return ""
 
 
+class Words:
+    """Knows from the spelling dictionaries whether a letter is doubled at some place in a word."""
+    NAME = 0.3                           # a name counts less than a word: "web", not "Webb"
+
+    def __init__(self, codes, folder="/usr/share/hunspell"):
+        files, self.tables, self.starts = {}, {}, {}
+        for f in sorted(glob.glob(f"{folder}/*.dic"), key=lambda f: (not re.search(r"en_US|es_ES|es_any", f), f)):
+            files.setdefault(os.path.basename(f)[:2], f)         # one dictionary per language
+        for lang, f in files.items():
+            try:
+                self.tables[lang], self.starts[lang] = self.load(f, set(codes), HEBREW if lang == "he" else LETTERS)
+            except (OSError, LookupError) as e:
+                log(f"can't use the dictionary {f}: {e}")
+        self.score = {x: 1.0 if x == "en" or "en" not in files else 0.5 for x in self.tables}
+
+    @staticmethod
+    def load(path, codes, layout):
+        with open(path[:-4] + ".aff", "rb") as f:
+            m = re.search(rb"^\W*SET\s+(\S+)", f.read(), re.M)
+        keys = [c for c, k in layout.items() if k in codes]
+        starts = set()                   # how this language's words begin: 4 keys
+        table = {}                       # (keys before it, letter, key after it) -> [single, double]
+        with open(path, encoding=m.group(1).decode() if m else "latin-1", errors="replace") as f:
+            for line in f:
+                word = re.split(r"[/\s]", line, maxsplit=1)[0]
+                low = word.lower()
+                if len(low) > 3:
+                    starts.add(tuple(layout.get(c, 0) for c in low[:4]))
+                if len(low) < 2 or word.isupper() and layout is LETTERS or not any(k in low for k in keys):
+                    continue
+                weight = 10 if low in EVERYDAY else 1 if word == low else Words.NAME
+                forms = [low]
+                if layout is LETTERS and re.search("[^aeiou]y$", low):
+                    forms.append(low[:-1] + "ies")       # the list has "baby", but not "babies"
+                for form in forms:
+                    w = [layout.get(c, 0) for c in form] + [0]
+                    i = 0
+                    while i < len(w) - 1 and w[i]:
+                        if w[i] in codes:
+                            double = w[i + 1] == w[i]
+                            for after in {w[i + 1 + double], None}:
+                                table.setdefault((tuple(w[:i]), w[i], after), [0, 0])[double] += weight
+                            i += double
+                        i += 1
+        return table, starts
+
+    def finished(self, word):
+        """A word was typed: which language is this?"""
+        hits = {x for x, s in self.starts.items() if word[:4] in s}
+        if len(word) > 3 and hits:
+            self.score = {x: 0.6 * v + (x in hits) for x, v in self.score.items()}
+
+    def double(self, before, code, after):
+        """Is a double letter likely here? after: the next key, None if none came."""
+        after = after if after is None or after in LETTERS.values() else 0
+        for x, t in self.tables.items():
+            if self.score[x] < 0.6 * max(self.score.values()):
+                continue                                         # another language is being typed
+            single, double = t.get((before, code, after), (0, 0))
+            if double > single * 0.34:
+                return True
+        return False
+
+
 class Debouncer:
     """The filter itself, without any devices: feed it key events, get back what to type."""
 
-    def __init__(self, seconds, per_key=None):
+    def __init__(self, seconds, per_key=None, words=None):
+        self.words = words
+        self.word = ()                   # keys of the word being typed; None: don't know where we are
+        self.held = set()                # Ctrl, Alt and Meta that are down
+        self.last = None                 # the last key typed
+        self.ask = None                  # a doubtful repeat: [key, gap, time pressed, time let go]
+        self.real = {}                   # doubtful repeats that the spelling kept
         self.limit = seconds
         self.per_key = per_key or {}     # key -> its own longer limit
         self.down = set()                # keys that are down on the virtual keyboard
@@ -72,7 +151,41 @@ class Debouncer:
 
     def _out(self, code, value):
         (self.down.add if value else self.down.discard)(code)
+        if value:
+            self._spell(code)
         return (code, value)
+
+    def _spell(self, code):
+        """Remember the word so far. Only here in memory, and only while it is being typed."""
+        if code in CASE:
+            return
+        self.last = code
+        if code in MODIFIERS or self.held:
+            self.word = None
+        elif code in START:
+            if self.words and self.word:
+                self.words.finished(self.word)
+            self.word = ()
+        elif code == 14:                                 # Backspace
+            self.word = self.word[:-1] if self.word else None
+        elif self.word is not None:
+            self.word = self.word + (code,) if code in LETTERS.values() and len(self.word) < 40 else None
+
+    def _settle(self, after=None):
+        """Decide about a doubtful repeat, now that the next key (or none) is known."""
+        if not self.ask:
+            return []
+        code, gap, _, up = self.ask
+        self.ask = None
+        out = []
+        if self.word and self.words.double(self.word[:-1], code, after):
+            self.real.setdefault(code, []).append(gap)
+            out = [self._out(code, 0), self._out(code, 1)]
+        else:
+            self._bounce(code, gap)
+        if up is not None:
+            self.waiting[code] = up
+        return out
 
     def _flush(self, codes=None):
         codes = [c for c in self.waiting if codes is None or c in codes]
@@ -90,13 +203,27 @@ class Debouncer:
     def feed(self, code, value, t):
         if value == 2:                                   # the virtual keyboard repeats by itself
             return []
+        if self.ask and code == self.ask[0]:
+            if not value:
+                self.last_up[code] = self.ask[3] = t
+                return []
+            if self.ask[3] is None or t - self.ask[3] < self.limit_of(code):
+                self.ask[3] = None                       # bouncing on
+                return []
+        if code in MODIFIERS - CASE:
+            (self.held.add if value else self.held.discard)(code)
+        if value and self.ask:
+            return self._settle(code) + self.feed(code, value, t)
         if code in MODIFIERS or 0x100 <= code < 0x160:   # modifiers and buttons: never delayed
             return (self._flush() if value else []) + [self._out(code, value)]
         if value:
             if code in self.waiting:
                 gap = t - self.waiting[code]
-                if gap < self.limit_of(code):
+                if gap < (self.limit_of(code) if self.last == code else self.limit):
                     del self.waiting[code]               # still held as far as anyone can tell
+                    if gap >= self.limit and self.words and self.word:
+                        self.ask = [code, gap, t, None]
+                        return []
                     return self._bounce(code, gap)
             elif t - self.last_up.get(code, -1e9) < self.limit:
                 self.dropped.add(code)                   # its release went out with another key
@@ -113,14 +240,17 @@ class Debouncer:
         return []
 
     def expire(self, now):
-        return self._flush([c for c, t in self.waiting.items() if now - t >= self.limit_of(c)])
+        out = self._settle() if self.ask and now - self.ask[2] >= ASK else []
+        return out + self._flush([c for c, t in self.waiting.items() if now - t >= self.limit_of(c)])
 
     def next_deadline(self):
-        return min(t + self.limit_of(c) for c, t in self.waiting.items()) if self.waiting else None
+        due = [t + self.limit_of(c) for c, t in self.waiting.items()] + ([self.ask[2] + ASK] if self.ask else [])
+        return min(due, default=None)
 
     def resync(self, really_down):
         """After the kernel dropped events: let go of keys that aren't down any more."""
-        self.waiting.clear(); self.dropped.clear()
+        self.waiting.clear(); self.dropped.clear(); self.held.clear()
+        self.ask = self.word = None
         return [self._out(c, 0) for c in sorted(self.down - really_down)]
 
 
@@ -218,7 +348,7 @@ def key_code(name):
 
 
 def totals(name, deb):
-    for attr, text in (("bounces", "dropped {} double presses"), ("close", f"kept {{}} quick repeats under {CLOSE * 1000:.0f} ms")):
+    for attr, text in (("bounces", "dropped {} double presses"), ("real", "kept {} double letters that belong in the word"), ("close", f"kept {{}} quick repeats under {CLOSE * 1000:.0f} ms")):
         counts = getattr(deb, attr)
         if counts:
             setattr(deb, attr, {})
@@ -266,11 +396,11 @@ def pump(src, out, deb, quit_fd, held=keys_down):
 class Keyboard(threading.Thread):
     """One keyboard being filtered."""
 
-    def __init__(self, d, seconds, per_key, stop, quit_fd):
+    def __init__(self, d, seconds, per_key, words, stop, quit_fd):
         super().__init__(daemon=True)
         self.d, self.stop, self.quit_fd = d, stop, quit_fd
         self.label = read(f"{d}/device/name")
-        self.deb = Debouncer(seconds, per_key)
+        self.deb = Debouncer(seconds, per_key, words)
         self.failed = self.busy = False
         self.start()
 
@@ -311,7 +441,10 @@ def main():
     for item in after("--key"):
         k, _, v = item.partition("=")
         try:
-            per_key[key_code(k)] = max(float(v), ms) / 1000
+            if key_code(k) in DIGITS:
+                log(f"ignoring --key {item}: a longer limit would lose real double digits")
+            else:
+                per_key[key_code(k)] = max(float(v), ms) / 1000
         except (KeyError, ValueError):
             log(f"ignoring --key {item}: expected something like B=125")
     stop, report = threading.Event(), threading.Event()
@@ -321,6 +454,10 @@ def main():
     signal.signal(signal.SIGUSR1, lambda *_: report.set())
     log(f"dropping repeats within {ms:g} ms of letting go, on every keyboard that gets connected" +
         "".join(f", {key_name(c)}: {v * 1000:g} ms" for c, v in per_key.items()))
+    words = Words(per_key) if set(per_key) & set(LETTERS.values()) else None
+    if words:
+        log("checking the spelling of doubtful double letters with: " + ", ".join(words.tables) if words.tables else
+            "no dictionaries in /usr/share/hunspell (package hunspell-en_us): real double letters typed fast are lost")
     boards, given_up, retry, next_total = {}, set(), {}, time.monotonic() + 3600
     while not stop.is_set():
         present = set(glob.glob("/sys/class/input/event*"))
@@ -337,7 +474,7 @@ def main():
         retry = {d: t for d, t in retry.items() if d in present}
         for d in sorted(present - set(boards) - given_up):
             if retry.get(d, 0) <= time.monotonic() and wanted(d, "--builtin" in args, after("--skip")):
-                boards[d] = Keyboard(d, ms / 1000, per_key, stop, quit_r)
+                boards[d] = Keyboard(d, ms / 1000, per_key, words, stop, quit_r)
         if report.is_set() or time.monotonic() >= next_total:
             report.clear(); next_total = time.monotonic() + 3600
             for k in boards.values():

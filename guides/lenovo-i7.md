@@ -378,7 +378,10 @@ the next, including the time the key is held, so a setting that catches the boun
 
 One key still doubles because its switch is far gone (the G613's B also repeated after 68-120 ms, as slow as a real
 double tap): give that key a longer limit with `--key B=125`, in a drop-in so Checkup's file stays as it is
-(`/etc/systemd/system/key-debounce.service.d/keys.conf`). The price: a quickly typed real "bb" becomes one b.
+(`/etc/systemd/system/key-debounce.service.d/keys.conf`). Repeats between 45 and
+125 ms are then checked against the spelling dictionaries (`hunspell-en_us`, `hunspell-es_any`, `hunspell-he`):
+"rabbit" keeps its bb, "bbird" becomes bird. In passwords and codes a quick "bb" becomes one b, so tap it slowly
+there. Digits never get a longer limit, so the 77 in "177" stays.
 
 ---
 
