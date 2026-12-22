@@ -1,0 +1,3 @@
+# legion-fn: let the logged-in user read the Lenovo Fn keys (Fn+R, Fn+Space, Fn+Esc, Fn+PrtSc,
+# Fn+N). Only this one device, not the keyboard itself.
+SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="Legion WMI hotkeys", TAG+="uaccess"

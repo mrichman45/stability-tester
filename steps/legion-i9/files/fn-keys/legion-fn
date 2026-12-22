@@ -1,0 +1,204 @@
+#!/usr/bin/env python3
+"""legion-fn: makes the Legion Pro 7's Lenovo Fn keys do what they do on Windows, with
+Plasma's on-screen display (the same bubble as volume and brightness).
+
+  Fn+Q      power mode: the firmware switches it; this shows the new mode
+  Fn+R      switches the built-in screen between its highest and lowest refresh rate
+  Fn+Space  keyboard lighting: the firmware cycles the profiles; this shows a bubble
+  Fn+Esc    Fn Lock: shows on or off
+  Fn+PrtSc  area screenshot (Spectacle), like the Snipping Tool
+  Fn+N      device information: model, machine type, serial number, BIOS
+
+Fn+R, Fn+Space, Fn+Esc, Fn+PrtSc and Fn+N arrive on the "Legion WMI hotkeys" input device
+(scan codes 0x10, 0x25, 0x02, 0x2d, 0x2a; tested 2026-12-22). A udev rule gives the logged-in
+user access to that one device. Fn+Q sends no key: its mode change shows in platform_profile.
+Runs as the user (legion-fn.service). Standard library only.
+"""
+import glob, json, os, select, shutil, struct, subprocess, sys, time
+
+SYS = os.environ.get("LEGION_FN_SYS", "/sys")
+PROFILE = f"{SYS}/firmware/acpi/platform_profile"
+FN_LOCK = f"{SYS}/bus/platform/devices/VPC2004:00/fn_lock"
+DMI = f"{SYS}/class/dmi/id"
+DEVICE_NAME = "Legion WMI hotkeys"
+EV_KEY, EV_MSC, MSC_SCAN = 1, 4, 4
+FMT = "llHHi"; SIZE = struct.calcsize(FMT)
+ACTIONS = {0x10: "refresh", 0x25: "lighting", 0x02: "fnlock", 0x2D: "snip", 0x2A: "info"}
+MODES = {"quiet": ("power-profile-power-saver-symbolic", "Quiet mode (blue)"),
+         "low-power": ("power-profile-power-saver-symbolic", "Quiet mode (blue)"),
+         "balanced": ("power-profile-balanced-symbolic", "Balanced mode (white)"),
+         "performance": ("power-profile-performance-symbolic", "Performance mode (red)"),
+         "custom": ("power-profile-performance-symbolic", "Custom mode (purple)"),
+         "balanced-performance": ("power-profile-performance-symbolic", "Custom mode (purple)")}
+
+
+def log(*a):
+    print(*a, flush=True)
+
+
+def read(path):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+def run(*cmd, timeout=10):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        log("failed:", " ".join(cmd), e)
+        return None
+
+
+def osd(icon, text):
+    run("gdbus", "call", "--session", "--dest", "org.kde.plasmashell", "--object-path",
+        "/org/kde/osdService", "--method", "org.kde.osdService.showText", icon, text)
+
+
+def notify(title, body, icon="computer-laptop", ms=10000):
+    run("notify-send", "-a", "Legion", "-i", icon, "-t", str(ms), title, body)
+
+
+# ---------- the keys ----------
+
+def refresh_toggle():
+    """Like Windows: the built-in screen between its highest and lowest refresh rate."""
+    r = run("kscreen-doctor", "-j")
+    if not r or r.returncode != 0:
+        osd("video-display", "Refresh rate: can't read the screen"); return
+    try:
+        data = json.loads(r.stdout)
+    except ValueError:
+        osd("video-display", "Refresh rate: can't read the screen"); return
+    outs = [o for o in data.get("outputs", []) if o.get("enabled") and o.get("connected", True)]
+    out = next((o for o in outs if str(o.get("name", "")).startswith(("eDP", "LVDS", "DSI"))), None)
+    if not out:
+        osd("video-display", "Refresh rate: the built-in screen is off"); return
+    modes = out.get("modes", [])
+    cur = next((m for m in modes if str(m.get("id")) == str(out.get("currentModeId"))), None)
+    if not cur:
+        osd("video-display", "Refresh rate: can't read the screen"); return
+    size = cur.get("size", {})
+    same = [m for m in modes if m.get("size", {}) == size]
+    hi = max(same, key=lambda m: m.get("refreshRate", 0))
+    lo = min(same, key=lambda m: m.get("refreshRate", 0))
+    want = lo if cur.get("refreshRate", 0) > lo.get("refreshRate", 0) + 1 else hi
+    if want is cur or str(want.get("id")) == str(cur.get("id")):
+        osd("video-display", f"Refresh rate: {round(cur.get('refreshRate', 0))} Hz (the only rate)"); return
+    r = run("kscreen-doctor", f"output.{out['name']}.mode.{want['id']}")
+    hz = round(want.get("refreshRate", 0))
+    if r and r.returncode == 0:
+        osd("video-display", f"Refresh rate: {hz} Hz")
+    else:
+        osd("video-display", f"Refresh rate: couldn't switch to {hz} Hz")
+
+
+def lighting():
+    """The firmware cycles the lighting profiles itself; Linux can't read which one is on."""
+    leds = glob.glob(f"{SYS}/class/leds/*kbd_backlight*")
+    if leds:
+        time.sleep(0.2)
+        b, m = read(f"{leds[0]}/brightness"), read(f"{leds[0]}/max_brightness")
+        if b.isdigit() and m.isdigit() and int(m) > 0:
+            osd("input-keyboard-brightness", f"Keyboard light: {b} of {m}"); return
+    osd("input-keyboard-brightness", "Keyboard lighting: next profile")
+
+
+def fn_lock():
+    time.sleep(0.2)                        # let the firmware switch first
+    v = read(FN_LOCK)
+    if v in ("0", "1"):
+        osd("input-keyboard", "Fn Lock on" if v == "1" else "Fn Lock off")
+    else:
+        osd("input-keyboard", "Fn Lock switched")
+
+
+def snip():
+    if shutil.which("spectacle"):
+        subprocess.Popen(["spectacle", "--region"], stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    else:
+        osd("spectacle", "Screenshot: Spectacle isn't installed")
+
+
+def device_info():
+    """Like Windows' Fn+N panel."""
+    model = read(f"{DMI}/product_version") or "Legion"
+    mtm = read(f"{DMI}/product_name")
+    bios = read(f"{DMI}/bios_version")
+    serial = read(f"{DMI}/product_serial")          # root-only on most systems
+    if not serial:
+        r = run("hostnamectl", "--json=short", timeout=5)
+        try:
+            serial = json.loads(r.stdout).get("HardwareSerial") or "" if r and r.returncode == 0 else ""
+        except ValueError:
+            serial = ""
+    lines = [f"Model: {model}"]
+    if mtm: lines.append(f"Machine type: {mtm}")
+    lines.append(f"Serial number: {serial or 'not readable without root (sudo cat /sys/class/dmi/id/product_serial)'}")
+    if bios: lines.append(f"BIOS: {bios}")
+    notify("Device information", "\n".join(lines), "computer-laptop", 15000)
+
+
+HANDLERS = {"refresh": refresh_toggle, "lighting": lighting, "fnlock": fn_lock, "snip": snip, "info": device_info}
+
+
+# ---------- the input device and the power mode ----------
+
+def find_device():
+    for d in sorted(glob.glob(f"{SYS}/class/input/event*")):
+        if read(f"{d}/device/name") == DEVICE_NAME:
+            return os.environ.get("LEGION_FN_DEV") or f"/dev/input/{os.path.basename(d)}"
+    return os.environ.get("LEGION_FN_DEV")
+
+
+def main():
+    last_mode = read(PROFILE)
+    fd, scan, warned, next_look = None, None, False, 0.0
+    log("legion-fn started; power mode:", last_mode or "?")
+    while True:
+        if fd is None and time.time() >= next_look:
+            path = find_device()
+            if path:
+                try:
+                    fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK); warned = False
+                    log("listening on", path)
+                except OSError as e:
+                    if not warned:
+                        log(f"can't open {path} ({e}); is the udev rule installed and were you logged in again?"); warned = True
+            next_look = time.time() + 5
+        r = select.select([fd], [], [], 0.4)[0] if fd is not None else (time.sleep(0.4) or [])
+        # Fn+Q: the power mode changed
+        mode = read(PROFILE)
+        if mode and mode != last_mode:
+            last_mode = mode
+            icon, text = MODES.get(mode, ("speedometer", f"Power mode: {mode}"))
+            osd(icon, text)
+        if not r:
+            continue
+        try:
+            data = os.read(fd, SIZE * 64)
+        except OSError:
+            data = b""
+        if not data:                                  # device went away (e.g. driver reload)
+            os.close(fd); fd = None; continue
+        for i in range(0, len(data) - SIZE + 1, SIZE):
+            _, _, typ, code, val = struct.unpack(FMT, data[i:i + SIZE])
+            if typ == EV_MSC and code == MSC_SCAN:
+                scan = val & 0xFFFF
+            elif typ == EV_KEY and val == 1 and scan in ACTIONS:
+                action = ACTIONS[scan]; scan = None
+                log("key:", action)
+                try:
+                    HANDLERS[action]()
+                except Exception as e:                # never let one key stop the service
+                    log("error in", action, e)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        sys.exit(0)

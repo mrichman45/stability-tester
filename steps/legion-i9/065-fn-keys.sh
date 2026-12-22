@@ -1,0 +1,23 @@
+# title: Lenovo Fn keys like on Windows, with an on-screen display (Fn+Q, Fn+R, Fn+Space, Fn+Esc, Fn+PrtSc, Fn+N)
+# section: Lenovo Fn keys and on-screen display
+# default: on
+# after: Fn+Q shows the power mode, Fn+R switches the screen between its highest and lowest refresh rate, Fn+Space and Fn+Esc show a bubble, Fn+PrtSc takes an area screenshot, Fn+N shows device information. If the keys do nothing until you log out and in once, that's the new device permission taking effect.
+. "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
+
+check() {
+  same_as "$(F legion-fn)" /usr/local/bin/legion-fn || return
+  same_as "$(F 70-legion-fn-keys.rules)" /etc/udev/rules.d/70-legion-fn-keys.rules || return
+  same_as "$(F legion-fn.service)" ~/.config/systemd/user/legion-fn.service || return
+  need_user_on legion-fn.service
+}
+
+apply() {
+sudo install -Dm755 $R/legion-fn /usr/local/bin/legion-fn
+sudo install -Dm644 $R/70-legion-fn-keys.rules /etc/udev/rules.d/70-legion-fn-keys.rules
+sudo udevadm control --reload
+sudo udevadm trigger --subsystem-match=input --action=change
+install -Dm644 $R/legion-fn.service ~/.config/systemd/user/legion-fn.service
+systemctl --user daemon-reload
+systemctl --user enable legion-fn.service
+systemctl --user restart legion-fn.service
+}
