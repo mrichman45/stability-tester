@@ -1,0 +1,27 @@
+#!/bin/bash
+# webcam-switch-watch: pops up a notification when the Legion's physical camera switch is flipped.
+# The switch's position can't be read on this laptop (tested 2026-12-22): flipping it only sends a
+# kernel "change" event on platform-profile, the same event as a power-mode change (Fn+Q), but
+# without the power mode changing. So: an event with the same power mode as before = the switch.
+set -u
+PROFILE=/sys/firmware/acpi/platform_profile
+last=$(cat "$PROFILE" 2>/dev/null)
+quiet_until=0
+
+# lines look like: KERNEL[17067.402114] change   /devices/.../platform-profile-0 (platform-profile)
+udevadm monitor --kernel --subsystem-match=platform-profile | while read -r src action _; do
+    case "$src" in KERNEL\[*) ;; *) continue ;; esac
+    case "$action" in change) ;; *) continue ;; esac
+    sleep 0.3                                   # let a real power-mode change settle
+    now=$(cat "$PROFILE" 2>/dev/null)
+    if [ "$now" != "$last" ]; then last=$now; continue; fi   # Fn+Q or a power-mode change
+    t=$(date +%s); [ "$t" -lt "$quiet_until" ] && continue      # one pop-up per flip
+    quiet_until=$((t + 1))
+    case "$(/usr/local/bin/webcam state 2>/dev/null)" in
+        off) sw="The software switch has the camera off." ;;
+        on)  sw="The software switch has the camera on." ;;
+        *)   sw="" ;;
+    esac
+    notify-send -a "Webcam Switch" -i camera-web -t 4000 "Camera switch moved" \
+        "The side switch was flipped. Linux can't tell which way. $sw"
+done

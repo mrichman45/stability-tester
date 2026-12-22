@@ -349,6 +349,10 @@ reboot and when the camera switch on the side is flipped, until you click it bac
 - Files: `/usr/local/bin/webcam`, `/etc/udev/rules.d/90-webcam-switch.rules`, `/etc/sudoers.d/webcam`
   (lets the widget switch without a password), and the setting `/var/lib/webcam-switch/off`.
 - While it's off, a USB webcam you plug in is blocked too.
+- The camera switch on the side can't be read on this laptop (tested 2026-12-22): the camera stays on USB
+  and no driver setting or EC byte records its position. Flipping it only sends a kernel `change` event on
+  `platform-profile` with the power mode unchanged, so `webcam-switch-watch` (a user service) pops up
+  "Camera switch moved" for each flip, without saying which way. Real power-mode changes (Fn+Q) are ignored.
 
 ---
 
