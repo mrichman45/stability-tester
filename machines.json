@@ -18,7 +18,6 @@
       "webcam-page",
       "webcam-service",
       "fastfetch",
-      "docker",
       "vlc",
       "ntfsprogs",
       "windows-drive",
@@ -30,7 +29,6 @@
       "wifi",
       "camera",
       "webcam-service",
-      "docker",
       "vlc",
       "fastfetch",
       "windows-drive"
@@ -329,12 +327,9 @@
       "kernel",
       "secure-boot",
       "ntfsprogs",
-      "dns",
-      "docker"
+      "dns"
     ],
-    "health": [
-      "docker"
-    ],
+    "health": [],
     "limits": {
       "cpu": 90,
       "gpu": 90

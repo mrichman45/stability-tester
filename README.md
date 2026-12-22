@@ -17,7 +17,7 @@
 | `hp-17` | HP Laptop 17-cn0xxx, Intel Celeron N4120 | [guides/hp-17.md](guides/hp-17.md) |
 | `msi-gf75` | MSI GF75 Thin 10SCXR, NVIDIA GTX 1650 | [guides/msi-gf75.md](guides/msi-gf75.md) |
 | `desktop-4600g` | Custom desktop: Gigabyte A520I AC, AMD Ryzen 5 4600G | [guides/desktop-4600g.md](guides/desktop-4600g.md) |
-| `office-5700g` | Office desktop: ASRock B550M-ITX/ac, AMD Ryzen 7 5700G (WinBoat workspace) | [guides/office-5700g.md](guides/office-5700g.md) |
+| `office-5700g` | Office desktop: ASRock B550M-ITX/ac, AMD Ryzen 7 5700G, three monitors | [guides/office-5700g.md](guides/office-5700g.md) |
 
 Laptops are recognised by their hardware. Which fixes belong to which laptop is set in
 [`machines.json`](machines.json). Edit it in your clone and the app picks the change up straight away.
