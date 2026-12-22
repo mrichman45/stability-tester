@@ -266,10 +266,15 @@ Elsewhere: restart the router, or set DNS to `1.1.1.1, 9.9.9.9` in the Wi-Fi con
 ## Secure Boot
 
 Set up in section 15 with Checkup's three Secure Boot steps: your own keys enrolled **alongside**
-Microsoft's, and only Limine's own program (`/boot/EFI/BOOT/BOOTX64.EFI`) signed. Limine checks every
+Microsoft's, and only Limine's own program (`/boot/EFI/limine/limine_x64.efi`) signed. Limine checks every
 kernel against fingerprints stored in its signed settings, so kernels never need signing. After a
 kernel or Limine update nothing needs doing: sbctl re-signs Limine and `limine-update` records the new
 kernel's fingerprint. `sudo sbctl verify` should show Limine as ✓ signed.
+
+The laptop starts from `/boot/EFI/limine/limine_x64.efi` (`sudo efibootmgr`: the line matching `BootCurrent`).
+`/boot/EFI/BOOT/BOOTX64.EFI` is only a backup copy, and updates don't refresh it. After a kernel or Limine
+update, `sudo stat -c '%y  %n' /boot/limine.conf /boot/EFI/limine/limine_x64.efi` should show the same time for
+both, or a newer one for `limine_x64.efi`. If not, run `sudo limine-enroll-config` before restarting.
 
 `sbctl verify` also marks other files as not signed. Leave these alone (Checkup ignores them):
 - **Kernels and snapshot kernels** under `/boot` (outside `/boot/EFI`). Signing changes the file, so its
