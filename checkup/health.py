@@ -43,27 +43,6 @@ def h_nvidia(ctx):
     return Result(OK, f"{name.split(',')[0]} works (driver {name.split(',')[-1].strip()}).")
 
 
-def h_docker(ctx):
-    if not which("docker"):
-        return Result(FAIL, "Docker isn't installed.", Fix("Reinstalled Docker", [
-            "sudo pacman -S --needed docker", "sudo systemctl enable --now docker.service"]))
-    rc, out, err = run(["docker", "run", "--rm", "hello-world"], timeout=180)
-    if rc == 0 and "Hello from Docker" in out:
-        return Result(OK, "Docker ran a test container.")
-    text = (out + err).lower()
-    if "permission denied" in text:
-        return Result(FAIL, "No permission to use Docker (group membership not active).",
-                      Fix("Re-added you to the docker group", [f"sudo usermod -aG docker {os.environ.get('USER', '$USER')}"],
-                          after="Log out and back in."))
-    if "cannot connect" in text or "is the docker daemon running" in text:
-        return Result(FAIL, "The Docker service isn't running.", Fix("Restarted Docker", [
-            "sudo systemctl enable --now docker.service", "sudo systemctl restart docker.service"]))
-    if "pull" in text or "dial tcp" in text or "lookup" in text:
-        return Result(WARN, "Docker works, but couldn't download the test image (no internet?).")
-    return Result(FAIL, "Docker couldn't run a container: " + (err or out).strip()[:200],
-                  Fix("Restarted Docker", ["sudo systemctl restart docker.service"]))
-
-
 def h_vlc(ctx):
     if not which("cvlc"):
         return None
@@ -179,7 +158,6 @@ HEALTH = [
     Check("nvidia", "NVIDIA graphics work", "nvidia-mismatch", h_nvidia),
     Check("wifi", "Wi-Fi works", "dns", h_wifi),
     Check("legion-services", "Legion power and audio services running", "legion-services", h_legion_services),
-    Check("docker", "Docker runs containers", "docker", h_docker),
     Check("vlc", "VLC plays h264", "vlc", h_vlc),
     Check("fastfetch", "Terminal greeting works", "fastfetch", h_fastfetch),
     Check("windows-drive", "Windows drive readable", "ntfs-automount", h_windows_drive),

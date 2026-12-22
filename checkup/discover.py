@@ -23,20 +23,20 @@ def clone_profiles():
 
 # Installed by Checkup itself, by the guide's own checks, or managed by CachyOS tools.
 KNOWN_PACKAGES = {
-    "checkup", "kcm-webcam", "docker", "vlc", "vlc-plugins-all", "vlc-plugin-ffmpeg", "fastfetch", "alacritty",
+    "checkup", "kcm-webcam", "vlc", "vlc-plugins-all", "vlc-plugin-ffmpeg", "fastfetch", "alacritty",
     "ntfsprogs", "nordvpn-bin", "pacman-contrib", "git", "base-devel", "sbctl", "konsole", "shelly",
     "shelly-flatpak-backend", "stress-ng", "memtester", "smartmontools", "glmark2", "mesa-utils", "v4l-utils",
     "pyside6", "polkit", "pciutils",
 }
 MANAGED = re.compile(r"^(linux|linux-cachyos.*|nvidia.*|lib32-nvidia.*|cachyos-.*|chwd|mkinitcpio.*|"
                      r".*-headers|limine.*|grub|systemd-boot.*|intel-ucode|amd-ucode|.*-firmware.*)$")
-KNOWN_SERVICES = {"docker.service", "nordvpnd.service", "webcam-settings.service", "tas2781-fix.service",
+KNOWN_SERVICES = {"nordvpnd.service", "webcam-settings.service", "tas2781-fix.service",
                   "legion-system.service", "legion-session.service", "steam-power-watch.service",
                   "gpu-app-auto.service", "gpu-app-auto.path", "ntfs-autofix.service",
                   "legiond.service", "legiond-onresume.service", "laptop-control.service",
                   "laptop-control-debounce.service", "laptop-control-fn.service"}
 DEFAULT_GROUPS = {"wheel", "users", "audio", "video", "storage", "optical", "network", "power", "lp", "sys",
-                  "input", "rfkill", "autologin", "docker", "nordvpn"}
+                  "input", "rfkill", "autologin", "nordvpn"}
 
 
 @dataclass

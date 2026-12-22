@@ -17,7 +17,7 @@ from typing import Callable, Optional
 from . import fixers
 from .util import (DATA_DIR, GID, HOME, SRC_DIR, UID, USER, kread, repo_dir, kwrite_cmd, pkg_required_by, pkg_version,
                    read, repo_versions, run, shell_quote, unit_state, upstream,
-                   groups_configured, groups_in_session, login_shell, which)
+                   groups_configured, login_shell, which)
 
 OK, WARN, FAIL, SKIP, INFO = "ok", "warn", "fail", "skip", "info"
 
@@ -352,30 +352,6 @@ def c_fastfetch(ctx):
         [f"sudo pacman -S --needed {' '.join(missing)}"] if missing else [],
         python=apply if problems else None,
         preview=f"New {config}:\n\n{new_text}"))
-
-
-def c_docker(ctx):
-    installed = pkg_version("docker")
-    if not ctx.expects("docker"):
-        return None   # only where the profile asks for it
-    script, problems, after = [], [], ""
-    if not installed:
-        problems.append("Docker isn't installed")
-        script.append("sudo pacman -S --needed docker")
-    enabled, active = unit_state("docker.service")
-    if enabled != "enabled" or active != "active":
-        problems.append(f"the Docker service is {active}" + ("" if enabled == "enabled" else " and not enabled at boot"))
-        script.append("sudo systemctl enable --now docker.service")
-    if "docker" not in groups_configured():
-        problems.append(f"{USER} isn't in the docker group")
-        script.append(f"sudo usermod -aG docker {USER}")
-        after = "Log out and back in so the group change applies."
-    if problems:
-        return Result(FAIL, _cap("; ".join(problems)) + ".", Fix("Installed/enabled Docker and joined the docker group", script, after=after))
-    if "docker" not in groups_in_session():
-        return Result(WARN, "You're in the docker group, but this login session started before that.",
-                      manual="Log out and back in (or reboot).")
-    return Result(OK, "Docker is running and you're in the docker group.")
 
 
 def c_vlc(ctx):
@@ -840,7 +816,6 @@ CHECKS = [
     Check("konsole", "Konsole stays removed", "konsole", c_konsole, preference=True),
     Check("shelly", "Shelly stays removed", "shelly-remove", c_shelly, preference=True),
     Check("fastfetch", "fastfetch greeting in fish", "fastfetch", c_fastfetch),
-    Check("docker", "Docker running and usable", "docker", c_docker),
     Check("vlc", "VLC can play h264 and DTS", "vlc", c_vlc),
     Check("ntfsprogs", "NTFS repair tool installed", "ntfs", c_ntfsprogs),
     Check("windows-drive", "Windows drive mounts at boot", "ntfs-automount", c_windows_drive),
