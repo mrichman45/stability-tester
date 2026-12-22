@@ -68,7 +68,9 @@ Checkup still tests the ones it can and says what to do.
 | Bluetooth calls without static (mSBC off) | Headsets (Bluetooth earbuds, USB, laptop jacks) | automatic |
 | Bigger audio buffer for every app (no hiccups in games) | Audio buffer for every app (stops hiccups) | automatic |
 | NTFS flash drives: repair tools and fallback driver | NTFS flash drives (read and write) | automatic |
+| MSI fan, power and battery driver (full msi-ec, built for this laptop) | Fans, power modes, battery (MSI Center replacement) | automatic |
 | Fans, Cooler Boost and battery limit (MControlCenter) | Fans, power modes, battery (MSI Center replacement) | you do it; Checkup checks — only when [ -d /sys/devices/platform/msi-ec ] |
+| MSI's own speaker tuning (Nahimic's correction for this model, run by PipeWire) | Speaker tuning (from MSI's Nahimic) | optional (unticked) |
 | Gaming stack: Steam, Heroic, Lutris, MangoHud, proton-cachyos, GE-Proton | 4. Gaming | automatic |
 | Bigger NVIDIA shader cache | 4. Gaming | automatic |
 | Game GPU switcher (Meta+Alt+G: auto, Intel, NVIDIA) | Pick the GPU per game (Game GPU switcher) | automatic |
@@ -269,6 +271,72 @@ a reboot, until you click it back on. Icon: green dot = on, red slash = off, fad
 - Files: `/usr/local/bin/webcam`, `/etc/udev/rules.d/90-webcam-switch.rules`, `/etc/sudoers.d/webcam`
   (lets the widget switch without a password), and the setting `/var/lib/webcam-switch/off`.
 - While it's off, a USB webcam you plug in is blocked too.
+
+---
+
+<a id="msi-ec"></a>
+## Fans, power modes, battery (MSI Center replacement)
+
+The kernel's own `msi-ec` driver only knows a few laptops and refuses this one (board MS-17F4), so nothing appeared
+and the MControlCenter step stayed hidden. Step `msi-ec` installs the full driver
+([msi-ec](https://github.com/BeardOverflow/msi-ec) 0.19), which lists this board's firmware (`17F4EMS1.1xx`).
+The source is in this repo, not the AUR, and DKMS rebuilds it after every kernel update. Restart once afterwards.
+
+Everything is in `/sys/devices/platform/msi-ec/`:
+
+| File | Does |
+|---|---|
+| `fw_version` | shows the EC firmware (first thing to check) |
+| `fan_mode` | `auto`, `basic`, `advanced` |
+| `cooler_boost` | `on` = fans at full speed |
+| `shift_mode` | `eco`, `comfort`, `sport`, `turbo` |
+| `cpu/realtime_fan_speed`, `gpu/realtime_fan_speed` | fan speed in RPM |
+| `webcam_block` | `on` = camera blocked |
+
+```bash
+cat /sys/devices/platform/msi-ec/fw_version
+echo on | sudo tee /sys/devices/platform/msi-ec/cooler_boost
+```
+
+The battery limit and keyboard backlight use the standard Linux interfaces, so look for them in KDE's power settings and
+brightness popup. **Not covered:** custom fan curves. On a kernel that only accepts signed modules
+(`linux-cachyos-eac`) the driver can't load; start the normal kernel to use it.
+
+**It doesn't load:** `sudo dmesg | grep msi_ec`. "Not supported" means the EC firmware has another name than expected.
+**Undo:** `sudo dkms remove -m msi-ec -v 0.19 --all; sudo rm -rf /usr/src/msi-ec-0.19 /etc/modules-load.d/msi-ec.conf`, restart.
+
+---
+
+<a id="speaker-tuning"></a>
+## Speaker tuning (from MSI's Nahimic)
+
+On Windows, Nahimic corrects this model's speakers: it removes bass they can't play (below about 80 Hz), pulls down a
+peak around 1 kHz by 10 dB and lifts the treble. Step `speaker-tuning` (optional) reads that same filter out of MSI's
+download and lets PipeWire run it. MSI's files stay on the laptop; this repo only has the reader.
+
+1. Put MSI's **Nahimic 3** download (`ad_Nahimic3RestoreExe....zip`, on the GF75 Thin 10SCXR support page) in Downloads.
+2. In Checkup, tick **MSI's own speaker tuning** and apply it.
+3. Compare: `msi-speaker-tuning off`, then `msi-speaker-tuning on`. `msi-speaker-tuning status` says what it's doing.
+
+It only works on the built-in speakers. The headphone jack shares their sound card, so a small background service
+switches the filter off while headphones are plugged in. Sound is up to 6 dB quieter at the same volume setting, which
+keeps the lifted treble from distorting. Nahimic's surround and "sound tracker" effects aren't included.
+
+---
+
+<a id="windows-drivers"></a>
+## What MSI's Windows drivers would add (checked 2026-12-22)
+
+| MSI download | On CachyOS |
+|---|---|
+| Realtek audio 6.0.8858.1 | nothing to add: it has no tuning of its own for this board (`1462:12BE`) |
+| Nahimic 3 | the speaker correction, see above |
+| Serial IO (touchpad bus) 30.100.1915.1 | kernel driver `intel-lpss`, same four I2C controllers |
+| Intel Wi-Fi and Bluetooth 21.60 (AX201) | kernel drivers `iwlwifi` and `btusb` |
+| Realtek LAN 10.36 | kernel driver `r8169` |
+| Intel ME 1944.14 | kernel driver `mei_me` |
+| Intel RST 17.8 | not needed: `ahci` and `nvme` run the drives |
+| Intel chipset 10.1.18263 | only device names for Windows, no driver |
 
 ---
 
