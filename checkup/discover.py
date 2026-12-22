@@ -33,7 +33,8 @@ MANAGED = re.compile(r"^(linux|linux-cachyos.*|nvidia.*|lib32-nvidia.*|cachyos-.
 KNOWN_SERVICES = {"docker.service", "nordvpnd.service", "webcam-settings.service", "tas2781-fix.service",
                   "legion-system.service", "legion-session.service", "steam-power-watch.service",
                   "gpu-app-auto.service", "gpu-app-auto.path", "ntfs-autofix.service",
-                  "legiond.service", "legiond-onresume.service"}
+                  "legiond.service", "legiond-onresume.service", "laptop-control.service",
+                  "laptop-control-debounce.service", "laptop-control-fn.service"}
 DEFAULT_GROUPS = {"wheel", "users", "audio", "video", "storage", "optical", "network", "power", "lp", "sys",
                   "input", "rfkill", "autologin", "docker", "nordvpn"}
 

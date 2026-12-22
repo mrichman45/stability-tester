@@ -244,7 +244,6 @@ enrolment (section 17), Steam/Heroic settings, and Bottles (Flatpak only). Check
 | LenovoLegionLinux: fans, Fn+Q modes, battery limit | Fans, power modes, battery (Vantage replacement) | automatic |
 | legiond: fan, CPU and GPU control off (the firmware runs the fans) | Enable legiond (automatic fan profiles) | automatic — only when [ -d /usr/share/legion_linux ] &#124;&#124; [ -d /etc/legion_linux ] |
 | PRIME offload tools, Intel Vulkan, nvidia-persistenced off | 3. Graphics: which GPU runs what | automatic |
-| RTX HDMI audio switch (lets the RTX power down) | HDMI audio switch | optional (unticked) |
 | GPU widgets don't wake the RTX | GPU widgets that don't wake the RTX | automatic — only when [ -e ~/.local/share/nvstats-service/backend/nvstats_gpu.py ] &#124;&#124; [ -e ~/.local/share/plasma/plasmoids/org.dfuse.hardwaremonitor/contents/scripts/sensors.py ] |
 | intel-run (pins an app to the Intel GPU) | intel-run and the Steam menu entry (plumbing for section 3's GPU rules) | automatic |
 | Every way of starting Steam goes through steam-gpu | intel-run and the Steam menu entry (plumbing for section 3's GPU rules) | automatic — only when [ -e /usr/share/applications/steam.desktop ] |
@@ -265,13 +264,11 @@ enrolment (section 17), Steam/Heroic settings, and Bottles (Flatpak only). Check
 | OneDrive as a folder (rclone) | OneDrive (if you use it) | optional (unticked) |
 | Japanese typing (Fcitx 5 + Mozc) | Japanese typing (Fcitx 5 + Mozc) | automatic |
 | Anki starts (software rendering) and plays card audio | Anki | automatic — only when pacman -Q anki &#124;&#124; pacman -Q anki-bin &#124;&#124; pacman -Q anki-qt5 |
-| Webcam Switch: turn the camera on and off from the panel (stays off after a reboot) | Webcam Switch (software camera switch) | automatic |
 | Gaming stack: Steam, Heroic, Lutris, MangoHud, proton-cachyos, GE-Proton | 6. Gaming | automatic |
 | Bigger NVIDIA shader cache | 6. Gaming | automatic |
 | Pad Control: the DSX replacement (lightbar, adaptive triggers, Xbox mode, remaps, gyro, game profiles, panel widget) | 6. Gaming | automatic |
-| Laptop Control: the Lenovo Vantage replacement (power modes, full-speed fans, charging, overdrive, key locks, touchpad, graphics mode, panel widget); removes the old Vantage and its GPU patch | Laptop Control (the Lenovo Vantage replacement) | automatic |
-| Lenovo Fn keys like on Windows (Lenovo Hotkeys): on-screen display for Fn+Q, Fn+R, Fn+Esc, Fn+F4, Fn+F8, Fn+F10, Caps Lock, Num Lock; Fn+PrtSc, Fn+N; Fn+F9 btop and one calculator for Fn+F12 (keyfx) | Lenovo Fn keys and on-screen display | automatic |
-| Keyboard filter: no more double letters from worn switches, on any keyboard you connect | Keyboards that type letters twice | automatic |
+| Laptop Control: the Lenovo Vantage replacement (power modes, full-speed fans, charging, overdrive, key locks, touchpad, graphics mode, camera switch, RTX HDMI audio, keyboard filter, Lenovo keys, panel widget); removes the old Vantage and its GPU patch | Laptop Control (the Lenovo Vantage replacement) | automatic |
+| Fn+F9 opens btop, Fn+F12 opens one calculator (keyfx) | Lenovo Fn keys and on-screen display | automatic |
 | Games capped at 60 FPS (Shift+F1: 144, then no cap) | Frame rate cap | automatic |
 | The Convergence: Seamless Co-op or Solo picker | Step 7: Choose Seamless Co-op or Solo each launch | optional (unticked) — only when [ -d ~/Games/ConvergenceER ] |
 | legion-integrity (is the system intact?) | Integrity check | automatic |
@@ -327,6 +324,8 @@ power limits stay with `legion-system`.
 
 - It never wakes the RTX to read something. `laptopctl check` tests that, value by value (on battery, RTX asleep).
 - Full-speed fans only work in Custom mode on this model, so the switch goes there and back again.
+- **Since 0.4.0** it also has the camera switch, RTX HDMI audio, the keyboard filter and the Lenovo keys, which used to be
+  Checkup steps of their own. `laptopctl transfer` (the step runs it) moves them over with their settings.
 - The step removes the hand-installed Lenovo Vantage (`vantaged`, `/usr/lib/vantage`) and its GPU patch. A backup is in
   `/var/lib/laptop-control/`.
 
@@ -352,7 +351,7 @@ If the page disappears after a big KDE update, run `makepkg -sif` in `~/.local/s
 <a id="fn-keys"></a>
 ### Lenovo Fn keys and on-screen display
 
-Step `fn-keys`: `legion-fn`, a user service, is the Linux counterpart of Lenovo's Windows app **Lenovo Hotkeys**:
+**Lenovo keys** in Laptop Control: `legion-fn`, run by the user service `laptop-control-fn`, is the Linux counterpart of Lenovo's Windows app **Lenovo Hotkeys**:
 the Lenovo keys do what they do on Windows and show Plasma's on-screen display (the volume bubble):
 
 | Keys | What happens |
@@ -372,10 +371,11 @@ the Lenovo keys do what they do on Windows and show Plasma's on-screen display (
 Fn+R, Fn+Esc, Fn+PrtSc and Fn+N arrive on the **Legion WMI hotkeys** input device (scan codes 0x10,
 0x02, 0x2d, 0x2a; found with a key test on 2026-12-22). Fn+Space, Fn+F9, Fn+F11 and Fn+F12 belong to **keyfx**
 (keyboard lighting): one owner per key. The serial number is
-root-only by default; `/etc/tmpfiles.d/legion-serial.conf` makes that one value readable at each boot. `/etc/udev/rules.d/70-legion-fn-keys.rules`
+root-only by default; Laptop Control's service makes that one value readable at each boot, and its udev rule
 gives the logged-in user access to that device and to **Ideapad extra buttons** (Fn+F4 `KEY_MICMUTE`, Fn+F8
 `KEY_RFKILL`, Fn+F10 `KEY_TOUCHPAD_ON`/`_OFF`), neither of which carries ordinary typing, so nothing runs as root. Fn+Q sends no key; its mode
-change shows in `/sys/firmware/acpi/platform_profile`. Fn+F1 (mute), volume and brightness are standard keys with Plasma's own bubbles. Logs: `journalctl --user -u legion-fn`.
+change shows in `/sys/firmware/acpi/platform_profile`. Fn+F1 (mute), volume and brightness are standard keys with Plasma's own bubbles. Logs: `journalctl --user -u laptop-control-fn`.
+The step `fn-keys` only sets keyfx's Fn+F9 and Fn+F12.
 
 <a id="key-debounce"></a>
 ### Keyboards that type letters twice
@@ -384,7 +384,7 @@ A hardware fault: worn or dirty switches register one press twice. The Logitech 
 a test on 2026-12-22 caught B coming back 30 ms after it was let go. Cleaning the switch (keyboard off, cap off,
 compressed air, 20-30 presses) may cure it; otherwise the switch or keyboard needs replacing.
 
-Step `key-debounce` hides it on Linux for **every keyboard that gets plugged in or paired**, with nothing to set
+**Keyboard filter** in Laptop Control hides it on Linux for **every keyboard that gets plugged in or paired**, with nothing to set
 up. A root service takes each one over and types through a virtual keyboard, **NAME (filtered)**. A key that comes
 back within 45 ms of being let go counts as a bounce. Presses have no added delay, held keys stay held, and
 Shift, Ctrl, Alt and Meta aren't filtered. It has no network access and logs only totals per key. If it stops, the
@@ -393,38 +393,35 @@ keyboards type unfiltered.
 Left alone on purpose:
 
 - the laptop's own keyboard: keyfx needs to read it (typing glow, Fn+F11, Fn+F12), and the touchpad ignores your
-  palm while it is used. Add `--builtin` to `ExecStart` if it ever starts doubling
+  palm while it is used. Add `"--builtin"` to `debounce.json` (below) if it ever starts doubling
 - security keys and barcode scanners, which really type the same character twice within milliseconds. Skip
-  another device with `--skip NAME`
+  another device with `"--skip", "NAME"`
 
-A letter still doubles: `sudo systemctl kill -s USR1 key-debounce`, then `journalctl -u key-debounce -n 20` shows what
-was dropped and which quick repeats (under 130 ms) were kept; raise the limit with `--ms 60`. Off:
-`sudo systemctl disable --now key-debounce`. Plasma's **Bounce keys** doesn't suit this: it measures from one press to
+A letter still doubles: `sudo systemctl kill -s USR1 laptop-control-debounce`, then
+`journalctl -u laptop-control-debounce -n 20` shows what was dropped and which quick repeats (under 130 ms) were kept;
+raise **Filter time** in Laptop Control. Off: the switch there. Plasma's **Bounce keys** doesn't suit this: it measures from one press to
 the next, including the time the key is held, so a setting that catches the bounce also swallows real double letters.
 
 One key still doubles because its switch is far gone (the G613's B also repeated after 68-120 ms, as slow as a real
-double tap): give that key a longer limit with `--key B=125`, in a drop-in so Checkup's file stays as it is
-(`/etc/systemd/system/key-debounce.service.d/keys.conf`). Repeats between 45 and
+double tap): give that key a longer limit with
+`["--key", "B=125"]` in `/var/lib/laptop-control/debounce.json`, then `sudo systemctl restart laptop-control-debounce`. Repeats between 45 and
 125 ms are then checked against the spelling dictionaries (`hunspell-en_us`, `hunspell-es_any`, `hunspell-he`):
 "rabbit" keeps its bb, "bbird" becomes bird. In passwords and codes a quick "bb" becomes one b, so tap it slowly
 there. Digits never get a longer limit, so the 77 in "177" stays.
 
 <a id="webcam-switch"></a>
-### Webcam Switch (software camera switch)
+### Camera switch (in software)
 
-A panel widget that turns the camera off and on with one click (step `webcam-switch`). Off works like
-unplugging the camera: no app can open it. Off is remembered: a udev rule keeps the camera off after a
-reboot and when the camera switch on the side is flipped, until you click it back on. Icon: green dot = on, red slash = off, faded = no camera (the camera switch on the side is off).
+**Camera** in Laptop Control, also in its panel widget, turns the camera off and on. Off works like unplugging the
+camera: no app can open it. Off is remembered: a udev rule keeps it off after a reboot and when the camera switch on
+the side is flipped, until you turn it back on. It replaced the separate Webcam Switch widget.
 
-- Add it: right-click the panel, **Add Widgets**, **Webcam Switch**.
-- Terminal: `webcam status`, `sudo webcam off`, `sudo webcam on`.
-- Files: `/usr/local/bin/webcam`, `/etc/udev/rules.d/90-webcam-switch.rules`, `/etc/sudoers.d/webcam`
-  (lets the widget switch without a password), and the setting `/var/lib/webcam-switch/off`.
+- Terminal: `laptopctl set camera off`, `laptopctl set camera on`. The setting is `/var/lib/webcam-switch/off`.
 - While it's off, a USB webcam you plug in is blocked too.
 - The camera switch on the side can't be followed (tested 2026-12-22). No driver setting or EC byte records
   its position, and the camera stays on USB; switched off it sends 3 frames, then nothing. Flipping it sends a
   kernel `change` event on `platform-profile`, but key presses (Fn+R and others) send the same event, so a
-  pop-up driven by it (`webcam-switch-watch`) fired at random and was withdrawn. The step removes it.
+  pop-up driven by it (`webcam-switch-watch`) fired at random and was withdrawn.
 
 ---
 

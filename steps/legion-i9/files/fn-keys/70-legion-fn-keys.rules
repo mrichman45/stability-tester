@@ -1,5 +1,0 @@
-# legion-fn: let the logged-in user read the two Lenovo key devices: "Legion WMI hotkeys" (Fn+R,
-# Fn+Space, Fn+Esc, Fn+PrtSc, Fn+N, Fn+F9) and "Ideapad extra buttons" (Fn+F4 mic mute, Fn+F8
-# airplane mode, Fn+F10 touchpad). Neither carries ordinary typing; the keyboard itself isn't opened.
-SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="Legion WMI hotkeys", TAG+="uaccess"
-SUBSYSTEM=="input", KERNEL=="event*", ATTRS{name}=="Ideapad extra buttons", TAG+="uaccess"
