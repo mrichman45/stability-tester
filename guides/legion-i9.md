@@ -520,29 +520,6 @@ Elden Ring version (its Discord or Nexus page). Never open modded saves in the u
 
 ---
 
-## Docker
-
-<a id="docker"></a>
-### Docker daemon not running / user not in docker group
-
-Docker carries the Windows share used for work (File-Dump), so **Checkup leaves Docker alone on this
-laptop**: since 2026-12-05 it neither checks it nor changes its settings, and *Set up this laptop* and
-*Reapply fixes* never restart it. If Docker itself ever stops working, the fix by hand:
-```bash
-sudo pacman -S docker
-sudo systemctl enable --now docker.service
-sudo usermod -aG docker <your-username>
-```
-Then **log out and back in** (or reboot). Test with `docker run hello-world`.
-"The Docker service is activating" right after boot just means it hasn't finished starting; wait a few seconds.
-Docker's network settings are left as they are. An older Checkup step wrote
-`/etc/docker/daemon.json` (Docker's own networks on `172.17.0.0/16` and `172.18.0.0/16`, away from the
-home network) and a firewall route from containers to the home network; both stay in place, and only
-you change them now. If the work share ever stops reaching the network, check those two first:
-`cat /etc/docker/daemon.json` and `sudo ufw status | grep 172.16`.
-
----
-
 ## Drives
 
 <a id="usb-automount"></a>
@@ -758,20 +735,6 @@ Entries below are added automatically by Checkup when a problem it found has bee
 
 
 
-### 2026-11-23 · Lenovo Legion i9 · Docker running and usable
-- **Problem:** The Docker service is activating.
-- **Fix:** Fixed outside Checkup
-- **More:** [Docker running and usable](#docker)
-
-
-
-### 2026-11-23 · Lenovo Legion i9 · Docker networks stay off your home network's addresses
-- **Problem:** Missing: daemon.json
-- **Fix:** Docker networks stay off your home network's addresses
-- **More:** [Docker networks stay off your home network's addresses](#set-up-this-laptop-the-guide-s-steps)
-
-
-
 ### 2026-11-23 · Lenovo Legion i9 · Blu-ray: MakeMKV and VLC
 - **Problem:** Missing: makemkv-bluray.conf
 - **Fix:** Blu-ray: MakeMKV and VLC
@@ -911,13 +874,6 @@ Entries below are added automatically by Checkup when a problem it found has bee
 - **Problem:** Fastfetch isn't set to run when a terminal opens.
 - **Fix:** Repaired the fastfetch greeting in fish
 - **More:** [fastfetch greeting in fish](#fastfetch)
-
-
-
-### 2026-11-21 · Lenovo Legion i9 · Docker running and usable
-- **Problem:** The Docker service is inactive and not enabled at boot.
-- **Fix:** Installed/enabled Docker and joined the docker group
-- **More:** [Docker running and usable](#docker)
 
 
 
