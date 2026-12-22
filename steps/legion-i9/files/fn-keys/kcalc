@@ -1,0 +1,8 @@
+#!/bin/sh
+# /usr/local/bin/kcalc: start KCalc only if it isn't already starting or running.
+# On the Legion one press of Fn+F12 (the Calculator key, sent once by the keyboard) started two
+# KCalc windows at the same instant, both from Plasma (2026-12-22); a wrapper on KCalc's menu
+# entry wasn't used. KCalc's entry runs the bare name "kcalc", and /usr/local/bin comes before
+# /usr/bin in the search path, so every launch passes through here. The lock is held while KCalc
+# runs, so a second launch at the same time exits at once; after KCalc closes, the next one works.
+exec flock -n "${XDG_RUNTIME_DIR:-/tmp}/kcalc-once.lock" /usr/bin/kcalc "$@"

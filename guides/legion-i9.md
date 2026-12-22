@@ -353,7 +353,7 @@ Plasma's on-screen display (the volume bubble) for them:
 | Fn+PrtSc | Area screenshot with Spectacle, like the Snipping Tool |
 | Fn+N | A notification with the model, machine type, serial number and BIOS version |
 | Fn+F9 | Lenovo Smart Key (on Windows, Lenovo's quick-launch panel): opens btop, the system monitor, in Konsole |
-| Fn+F12 | The Calculator key: KCalc. One press used to open two KCalc windows at once (the key arrives once); KCalc's menu entry now starts it through `/usr/local/bin/kcalc-once`, which allows one copy at a time |
+| Fn+F12 | The Calculator key: KCalc. One press used to open two KCalc windows at once (the key arrives once); `/usr/local/bin/kcalc` (found before `/usr/bin/kcalc`) now starts it only if it isn't already running |
 
 Fn+R, Fn+Space, Fn+Esc, Fn+PrtSc and Fn+N arrive on the **Legion WMI hotkeys** input device (scan codes
 0x10, 0x25, 0x02, 0x2d, 0x2a, and 0x01 for Fn+F9; found with a key test on 2026-12-22). The serial number is

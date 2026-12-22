@@ -9,9 +9,9 @@ check() {
   same_as "$(F 70-legion-fn-keys.rules)" /etc/udev/rules.d/70-legion-fn-keys.rules || return
   same_as "$(F legion-fn.service)" ~/.config/systemd/user/legion-fn.service || return
   same_as "$(F legion-serial.conf)" /etc/tmpfiles.d/legion-serial.conf || return
-  if [ -f /usr/share/applications/org.kde.kcalc.desktop ]; then
-    same_as "$(F kcalc-once)" /usr/local/bin/kcalc-once || return
-    grep -q '^Exec=/usr/local/bin/kcalc-once' ~/.local/share/applications/org.kde.kcalc.desktop 2>/dev/null || { echo "Fn+F12 can still open two calculators"; return 1; }
+  if [ -x /usr/bin/kcalc ]; then
+    same_as "$(F kcalc)" /usr/local/bin/kcalc || return
+    ! grep -qs 'kcalc-once' ~/.local/share/applications/org.kde.kcalc.desktop || { echo "an earlier KCalc menu-entry fix is still in place"; return 1; }
   fi
   need_user_on legion-fn.service
 }
@@ -27,8 +27,8 @@ install -Dm644 $R/legion-fn.service ~/.config/systemd/user/legion-fn.service
 systemctl --user daemon-reload
 systemctl --user enable legion-fn.service
 systemctl --user restart legion-fn.service
-sudo install -Dm755 $R/kcalc-once /usr/local/bin/kcalc-once
-mkdir -p ~/.local/share/applications
-[ ! -f /usr/share/applications/org.kde.kcalc.desktop ] || sed -E -e 's|^Exec=.*|Exec=/usr/local/bin/kcalc-once %u|' -e '/^TryExec=/d' -e '/^DBusActivatable=/d' /usr/share/applications/org.kde.kcalc.desktop > ~/.local/share/applications/org.kde.kcalc.desktop
+sudo install -Dm755 $R/kcalc /usr/local/bin/kcalc
+sudo rm -f /usr/local/bin/kcalc-once
+! grep -qs 'kcalc-once' ~/.local/share/applications/org.kde.kcalc.desktop || rm -f ~/.local/share/applications/org.kde.kcalc.desktop
 kbuildsycoca6 >/dev/null 2>&1
 }

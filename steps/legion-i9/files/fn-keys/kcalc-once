@@ -1,6 +1,0 @@
-#!/bin/sh
-# kcalc-once: start KCalc only if it isn't already starting or running.
-# On the Legion one press of Fn+F12 (the Calculator key, sent once) started two KCalc windows at
-# the same instant (2026-12-22). The lock is held for as long as KCalc runs, so a second launch
-# exits at once; KCalc's menu entry (with its Calculator key shortcut) points here.
-exec flock -n "${XDG_RUNTIME_DIR:-/tmp}/kcalc-once.lock" /usr/bin/kcalc "$@"
