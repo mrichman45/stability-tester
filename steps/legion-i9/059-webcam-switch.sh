@@ -1,7 +1,7 @@
 # title: Webcam Switch: turn the camera on and off from the panel (stays off after a reboot)
 # section: Webcam Switch (software camera switch)
 # default: on
-# after: Flipping the camera switch on the side now pops up "Camera switch moved" (Linux can't read which way it is set). Add the panel widget: right-click the panel, Add Widgets, Webcam Switch. Click it to switch the camera; a red slash means off. In the terminal: webcam status, sudo webcam on, sudo webcam off.
+# after: Flipping the camera switch on the side now pops up "Camera switch: ON" or "OFF" (it checks by grabbing a frame; the camera light flashes briefly). Add the panel widget: right-click the panel, Add Widgets, Webcam Switch. Click it to switch the camera; a red slash means off. In the terminal: webcam status, sudo webcam on, sudo webcam off.
 . "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 
 check() {
