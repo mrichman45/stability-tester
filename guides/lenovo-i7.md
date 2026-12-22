@@ -73,6 +73,9 @@ Checkup still tests the ones it can and says what to do.
 | Secure Boot is on | 15. Secure Boot (do this last) | you do it; Checkup checks |
 | Firmware updates still work with Secure Boot | 15. Secure Boot (do this last) | automatic — only when pacman -Q sbctl && pacman -Q fwupd |
 | Updates with a click in Discover | 16. Updates with Discover | automatic |
+| Fingerprint reader in the power button | Lenovo's Windows drivers on Linux | automatic — only on models with a reader |
+| Microphone: background noise removed (stands in for Lenovo ClearVoice) | Lenovo's Windows drivers on Linux | optional (unticked) |
+| Sound, camera and Lenovo keys all have their Linux driver | Lenovo's Windows drivers on Linux | Checkup checks |
 | Keyboard filter: no more double letters from worn switches, on any keyboard you connect | Keyboards that type letters twice | automatic |
 
 <a id="laptop-control"></a>
@@ -298,6 +301,39 @@ connected **and the battery is above 25%**. Plug in, let it charge past 25%, and
 (`1` = charger connected). Don't use `--ignore-power` on a low battery.
 
 Lenovo publishes this model's BIOS on LVFS, so `fwupdmgr get-updates` shows BIOS updates too.
+
+---
+
+<a id="windows-drivers"></a>
+## Lenovo's Windows drivers on Linux
+
+Windows drivers can't run on Linux. This is what each of Lenovo's packages for the 83HD does, and what does
+the same job here (checked against the packages and BIOS PMCN49WW, December 2026).
+
+| Lenovo package | Hardware | On Linux |
+|---|---|---|
+| Senary Audio 3.48.118.3014 | Senary SN6147, answers as `14f1:1f87`, subsystem `17aa:380e` | In the kernel (Conexant codec driver, listed as SN6140) |
+| Lenovo ClearVoice (in the audio package) | Software only | Step `mic-noise` (optional) |
+| Camera (Realtek, Sunplus, Sonix) | Standard USB webcam | In the kernel (`uvcvideo`). The package adds only effects |
+| Fingerprint (FPC, Goodix, ELAN) | `10a5:d805`, `27c6:659a` or `04f3:0c8c` | Step `fingerprint` (`fprintd`). Many 83HD models have no reader |
+| BIOS PMCN49WW | | `fwupdmgr get-updates`, or run Lenovo's `.exe` in Windows |
+| Mother Board Self-repair Tool (84E1-84E4) | | **Don't run it.** For other models, and what it writes can't be changed again |
+
+Your BIOS version: `cat /sys/class/dmi/id/bios_version`.
+
+### Power modes
+
+The power slider tells the BIOS which mode to use, but the BIOS only raises a flag. **Laptop Control** (0.5.0 or newer)
+reads the flag and sets the limits from Lenovo's own table in the BIOS, which Intel's software does on Windows.
+`thermald` isn't needed, and the two shouldn't run together. For the i7:
+
+| Mode | Long-term power | Short bursts |
+|---|---|---|
+| Quiet | 12-16 W | 29 W |
+| Balanced | 16-18 W | 45 W |
+| Performance | 20-26 W | 51 W |
+
+`laptopctl status` shows the limit in use.
 
 ---
 
