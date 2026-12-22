@@ -1,15 +1,14 @@
 # title: Webcam Switch: turn the camera on and off from the panel (stays off after a reboot)
 # section: Webcam Switch (software camera switch)
 # default: on
-# after: Flipping the camera switch on the side now pops up "Camera switch: ON" or "OFF" (it checks by grabbing a frame; the camera light flashes briefly). Add the panel widget: right-click the panel, Add Widgets, Webcam Switch. Click it to switch the camera; a red slash means off. In the terminal: webcam status, sudo webcam on, sudo webcam off.
+# after: Add the panel widget: right-click the panel, Add Widgets, Webcam Switch. Click it to switch the camera; a red slash means off. In the terminal: webcam status, sudo webcam on, sudo webcam off.
 . "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 
 check() {
   same_as "$(F webcam)" /usr/local/bin/webcam || return
   same_as "$(F 90-webcam-switch.rules)" /etc/udev/rules.d/90-webcam-switch.rules || return
-  same_as "$(F webcam-switch-watch)" /usr/local/bin/webcam-switch-watch || return
-  same_as "$(F webcam-switch-watch.service)" ~/.config/systemd/user/webcam-switch-watch.service || return
-  need_user_on webcam-switch-watch.service || return
+  # the side-switch pop-up (webcam-switch-watch, 2026-12-22) was withdrawn: its event also fires on key presses
+  [ ! -e ~/.config/systemd/user/webcam-switch-watch.service ] && [ ! -e /usr/local/bin/webcam-switch-watch ] || { echo "the withdrawn side-switch pop-up (webcam-switch-watch) is still installed"; return 1; }
   # -k: ignore a cached password, so this passes only with the no-password rule
   sudo -k -n /usr/local/bin/webcam state >/dev/null 2>&1 || { echo "the sudo rule that lets the widget switch the camera is missing"; return 1; }
   local want have
@@ -25,10 +24,9 @@ sudo install -Dm755 $R/webcam /usr/local/bin/webcam
 sudo install -Dm644 $R/90-webcam-switch.rules /etc/udev/rules.d/90-webcam-switch.rules
 sudo visudo -cf $R/sudoers && install -Dm440 $R/sudoers /etc/sudoers.d/webcam
 sudo udevadm control --reload
-sudo install -Dm755 $R/webcam-switch-watch /usr/local/bin/webcam-switch-watch
-install -Dm644 $R/webcam-switch-watch.service ~/.config/systemd/user/webcam-switch-watch.service
+systemctl --user disable --now webcam-switch-watch.service 2>/dev/null || true
+rm -f ~/.config/systemd/user/webcam-switch-watch.service
+sudo rm -f /usr/local/bin/webcam-switch-watch
 systemctl --user daemon-reload
-systemctl --user enable webcam-switch-watch.service
-systemctl --user restart webcam-switch-watch.service
 kpackagetool6 -t Plasma/Applet -u $R/plasmoid 2>/dev/null || kpackagetool6 -t Plasma/Applet -i $R/plasmoid
 }
