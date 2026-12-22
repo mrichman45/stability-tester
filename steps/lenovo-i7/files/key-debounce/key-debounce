@@ -22,12 +22,14 @@ same character twice within milliseconds.
 If this stops or crashes, the kernel hands the keyboards back and they type unfiltered.
 It never records what is typed: the log only gets totals per key, hourly and on SIGUSR1.
 Runs as root (key-debounce.service), without network access. Standard library only.
-Usage: key-debounce [--ms 45] [--builtin] [--skip NAME]...
+Usage: key-debounce [--ms 45] [--key KEY=MS]... [--builtin] [--skip NAME]...
+  --key B=125   a longer limit for one badly worn key. Real double presses of that key faster than
+                this are lost too, so use it for a key that needs it, not for all of them.
 """
 import errno, fcntl, glob, os, re, select, signal, struct, sys, threading, time
 
 MS = 45                                  # a real second tap takes longer than this
-CLOSE = 0.090                            # repeats slower than MS but faster than this are counted, not dropped
+CLOSE = 0.130                            # repeats slower than MS but faster than this are counted, not dropped
 RETRY = 5                                # seconds between tries while another program holds a keyboard
 BUILTIN = ("ITE Device(8258)",)          # the Legion's own (USB inside); other laptops' are known by their bus
 NOT_TYPING = re.compile(r"yubi|security key|barcode|scanner", re.I)
@@ -58,8 +60,9 @@ def read(path):
 class Debouncer:
     """The filter itself, without any devices: feed it key events, get back what to type."""
 
-    def __init__(self, seconds):
+    def __init__(self, seconds, per_key=None):
         self.limit = seconds
+        self.per_key = per_key or {}     # key -> its own longer limit
         self.down = set()                # keys that are down on the virtual keyboard
         self.waiting = {}                # key -> time it was let go, release not sent yet
         self.last_up = {}                # key -> time it was last let go
@@ -77,8 +80,11 @@ class Debouncer:
             del self.waiting[c]
         return [self._out(c, 0) for c in codes]
 
-    def _bounce(self, code):
-        self.bounces[code] = self.bounces.get(code, 0) + 1
+    def limit_of(self, code):
+        return self.per_key.get(code, self.limit)
+
+    def _bounce(self, code, gap):
+        self.bounces.setdefault(code, []).append(gap)
         return []
 
     def feed(self, code, value, t):
@@ -88,14 +94,15 @@ class Debouncer:
             return (self._flush() if value else []) + [self._out(code, value)]
         if value:
             if code in self.waiting:
-                if t - self.waiting[code] < self.limit:
+                gap = t - self.waiting[code]
+                if gap < self.limit_of(code):
                     del self.waiting[code]               # still held as far as anyone can tell
-                    return self._bounce(code)
+                    return self._bounce(code, gap)
             elif t - self.last_up.get(code, -1e9) < self.limit:
-                self.dropped.add(code)                   # its release already went out
-                return self._bounce(code)
+                self.dropped.add(code)                   # its release went out with another key
+                return self._bounce(code, t - self.last_up[code])
             if t - self.last_up.get(code, -1e9) < CLOSE:
-                self.close[code] = self.close.get(code, 0) + 1
+                self.close.setdefault(code, []).append(t - self.last_up[code])
             return self._flush() + [self._out(code, 1)]
         self.last_up[code] = t
         if code in self.dropped:
@@ -106,10 +113,10 @@ class Debouncer:
         return []
 
     def expire(self, now):
-        return self._flush([c for c, t in self.waiting.items() if now - t >= self.limit])
+        return self._flush([c for c, t in self.waiting.items() if now - t >= self.limit_of(c)])
 
     def next_deadline(self):
-        return min(self.waiting.values()) + self.limit if self.waiting else None
+        return min(t + self.limit_of(c) for c, t in self.waiting.items()) if self.waiting else None
 
     def resync(self, really_down):
         """After the kernel dropped events: let go of keys that aren't down any more."""
@@ -204,13 +211,20 @@ def key_name(code, _cache={}):
     return _cache.get(code, f"key {code}")
 
 
+def key_code(name):
+    key_name(-1)
+    codes = {n: c for c, n in key_name.__defaults__[0].items() if n}
+    return int(name) if name.isdigit() and len(name) > 1 else codes[name.upper()]
+
+
 def totals(name, deb):
     for attr, text in (("bounces", "dropped {} double presses"), ("close", f"kept {{}} quick repeats under {CLOSE * 1000:.0f} ms")):
         counts = getattr(deb, attr)
         if counts:
             setattr(deb, attr, {})
-            items = sorted(counts.items(), key=lambda x: -x[1])
-            log(f"{name}:", text.format(sum(counts.values())) + ":", ", ".join(f"{key_name(c)} {n}" for c, n in items))
+            items = sorted(counts.items(), key=lambda x: -len(x[1]))
+            log(f"{name}:", text.format(sum(map(len, counts.values()))) + ":", ", ".join(
+                f"{key_name(c)} {len(g)} ({min(g) * 1000:.0f}-{max(g) * 1000:.0f} ms)" for c, g in items))
 
 
 def pump(src, out, deb, quit_fd, held=keys_down):
@@ -252,11 +266,11 @@ def pump(src, out, deb, quit_fd, held=keys_down):
 class Keyboard(threading.Thread):
     """One keyboard being filtered."""
 
-    def __init__(self, d, seconds, stop, quit_fd):
+    def __init__(self, d, seconds, per_key, stop, quit_fd):
         super().__init__(daemon=True)
         self.d, self.stop, self.quit_fd = d, stop, quit_fd
         self.label = read(f"{d}/device/name")
-        self.deb = Debouncer(seconds)
+        self.deb = Debouncer(seconds, per_key)
         self.failed = self.busy = False
         self.start()
 
@@ -293,12 +307,20 @@ def main():
     args = sys.argv[1:]
     after = lambda flag: [args[i + 1] for i, a in enumerate(args[:-1]) if a == flag]
     ms = float((after("--ms") or [MS])[0])
+    per_key = {}
+    for item in after("--key"):
+        k, _, v = item.partition("=")
+        try:
+            per_key[key_code(k)] = max(float(v), ms) / 1000
+        except (KeyError, ValueError):
+            log(f"ignoring --key {item}: expected something like B=125")
     stop, report = threading.Event(), threading.Event()
     quit_r, quit_w = os.pipe()
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, lambda *_: stop.set())
     signal.signal(signal.SIGUSR1, lambda *_: report.set())
-    log(f"dropping repeats within {ms:g} ms of letting go, on every keyboard that gets connected")
+    log(f"dropping repeats within {ms:g} ms of letting go, on every keyboard that gets connected" +
+        "".join(f", {key_name(c)}: {v * 1000:g} ms" for c, v in per_key.items()))
     boards, given_up, retry, next_total = {}, set(), {}, time.monotonic() + 3600
     while not stop.is_set():
         present = set(glob.glob("/sys/class/input/event*"))
@@ -315,7 +337,7 @@ def main():
         retry = {d: t for d, t in retry.items() if d in present}
         for d in sorted(present - set(boards) - given_up):
             if retry.get(d, 0) <= time.monotonic() and wanted(d, "--builtin" in args, after("--skip")):
-                boards[d] = Keyboard(d, ms / 1000, stop, quit_r)
+                boards[d] = Keyboard(d, ms / 1000, per_key, stop, quit_r)
         if report.is_set() or time.monotonic() >= next_total:
             report.clear(); next_total = time.monotonic() + 3600
             for k in boards.values():
