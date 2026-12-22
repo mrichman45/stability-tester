@@ -266,8 +266,8 @@ enrolment (section 17), Steam/Heroic settings, and Bottles (Flatpak only). Check
 | Gaming stack: Steam, Heroic, Lutris, MangoHud, proton-cachyos, GE-Proton | 6. Gaming | automatic |
 | Bigger NVIDIA shader cache | 6. Gaming | automatic |
 | Pad Control: the DSX replacement (lightbar, adaptive triggers, Xbox mode, remaps, gyro, game profiles, panel widget) | 6. Gaming | automatic |
-| Laptop Control: the Lenovo Vantage replacement (power modes, full-speed fans, charging, overdrive, key locks, touchpad, graphics mode, camera switch, RTX HDMI audio, keyboard filter, Lenovo keys, panel widget); removes the old Vantage and its GPU patch | Laptop Control (the Lenovo Vantage replacement) | automatic |
-| Fn+F9 opens btop, Fn+F12 opens one calculator (keyfx) | Lenovo Fn keys and on-screen display | automatic |
+| Laptop Control: the Lenovo Vantage replacement (power modes, full-speed fans, charging, overdrive, key locks, touchpad, graphics mode, camera switch, RTX HDMI audio, keyboard filter, Lenovo keys, keyboard lighting, panel widget); removes the old Vantage and its GPU patch | Laptop Control (the Lenovo Vantage replacement) | automatic |
+| Fn+F9 opens btop, Fn+F12 opens one calculator | Lenovo Fn keys and on-screen display | automatic |
 | Games capped at 60 FPS (Shift+F1: 144, then no cap) | Frame rate cap | automatic |
 | The Convergence: Seamless Co-op or Solo picker | Step 7: Choose Seamless Co-op or Solo each launch | optional (unticked) — only when [ -d ~/Games/ConvergenceER ] |
 | legion-integrity (is the system intact?) | Integrity check | automatic |
@@ -294,7 +294,8 @@ fills in.
 | `legion-system` + `legion-system.service` | `/usr/lib/laptop-control/legion`; switch: **Power automation** | The one root service: wakes the RTX, sets CPU speed caps and fans per Fn+Q mode (red: the firmware's curve, full speed while the CPU or GPU is at 80 °C or more until both are back at 75 °C), holds the CPU's long-term power cap at 125 W in red on the charger (`RED_PL1`; the replacement motherboard's controller sets 80 W), keeps power-profiles-daemon in step, runs nvidia-powerd only on the charger, then calls legion-power. Also turns the RTX's HDMI audio on and off with displays plugged into the RTX (`HDMI_AUTO`, signalled by a udev rule), and leaves the fans alone while Laptop Control holds them at full speed |
 | `legion-power` | `/usr/lib/laptop-control/legion` | Battery vs charger tuning; stops GPU-polling user services (nvstats) on battery |
 | `legion.conf`, `90-laptop-control-legion.hook` | `/etc/modules-load.d`, `/usr/share/libalpm/hooks` | Loads the `legion_laptop` module at boot, and again after a driver update |
-| `legion-session` + `legion-session.service` | `/usr/lib/laptop-control/legion`; switch: **Session automation** | The one per-login service: headset switching (Bluetooth, USB dock, HDMI), call mode, speaker wake, weekly update reminder, repairs its own audio configs, restarts Steam on the right GPU when the charger is plugged in or out (`STEAM_WATCH`), runs `gpu-app --auto` when a game or emulator is installed (`MENU_WATCH`), and runs the keyboard lighting, OpenRGB and keyfx, starting them again if they stop (`KEYBOARD`) |
+| `legion-session` + `legion-session.service` | `/usr/lib/laptop-control/legion`; switch: **Session automation** | The one per-login service: headset switching (Bluetooth, USB dock, HDMI), call mode, speaker wake, weekly update reminder, repairs its own audio configs, restarts Steam on the right GPU when the charger is plugged in or out (`STEAM_WATCH`), runs `gpu-app --auto` when a game or emulator is installed (`MENU_WATCH`) |
+| `keyboard-light` + `laptop-control-light.service` | `/usr/lib/laptop-control/legion`; switch: **Lighting effects** | The keyboard's colors and effects, straight over USB; it replaced keyfx and OpenRGB. Looks: `~/.config/laptop-control/keyboard.toml` |
 | `gpu-run`, `game-gpu`, `steam-gpu`, `gpu-app` | links in `~/.local/bin` | Start an app on the RTX on the charger, Intel on battery (`gpu-run --which` shows which); `game-gpu` and `steam-gpu` also turn MangoHud on, for games only |
 | `ntfs-autofix.sh` | `/usr/local/sbin` | Repairs a dirty NTFS data drive at boot so it still mounts (`--install` sets up its boot service) |
 
@@ -361,21 +362,21 @@ the Lenovo keys do what they do on Windows and show Plasma's on-screen display (
 | Fn+Esc | Fn Lock; the bubble shows on or off (`/sys/bus/platform/devices/VPC2004:00/fn_lock`) |
 | Fn+PrtSc | Area screenshot with Spectacle, like the Snipping Tool |
 | Fn+N | A notification with the model, machine type, serial number and BIOS version |
-| Fn+F9 | keyfx: btop in Konsole (`f9 = "command:konsole -e btop"` under `[fn]` in `~/.config/keyfx/config.toml`) |
+| Fn+F9 | btop in Konsole (`f9 = "command:konsole -e btop"` under `[fn]` in `~/.config/laptop-control/keyboard.toml`) |
 | Fn+F4 | Plasma mutes the microphone; the bubble shows muted or on |
 | Fn+F8 | Airplane mode; the bubble shows on or off (`/sys/class/rfkill`) |
 | Fn+F10 | Touchpad on/off. The firmware switches it and `legion-fn` sets KDE's own switch to match. Check the firmware's: `sudo grep -i touchpad /sys/kernel/debug/ideapad/status` |
 | Caps Lock, Num Lock | A bubble when either changes, read from the keyboard's own lights (`/sys/class/leds/input*::capslock`) |
-| Fn+F12 | KCalc, from Plasma's own shortcut. keyfx also opened one (`f12 = "calculator"`), which gave two windows; the step sets `f12 = "off"` |
+| Fn+F12 | KCalc, from Plasma's own shortcut. `f12 = "calculator"` would open a second one, so the step sets `f12 = "off"` |
 
 Fn+R, Fn+Esc, Fn+PrtSc and Fn+N arrive on the **Legion WMI hotkeys** input device (scan codes 0x10,
-0x02, 0x2d, 0x2a; found with a key test on 2026-12-22). Fn+Space, Fn+F9, Fn+F11 and Fn+F12 belong to **keyfx**
-(keyboard lighting): one owner per key. The serial number is
+0x02, 0x2d, 0x2a; found with a key test on 2026-12-22). Fn+Space, Fn+F9, Fn+F11 and Fn+F12 belong to Laptop Control's
+**keyboard lighting**: one owner per key. The serial number is
 root-only by default; Laptop Control's service makes that one value readable at each boot, and its udev rule
 gives the logged-in user access to that device and to **Ideapad extra buttons** (Fn+F4 `KEY_MICMUTE`, Fn+F8
 `KEY_RFKILL`, Fn+F10 `KEY_TOUCHPAD_ON`/`_OFF`), neither of which carries ordinary typing, so nothing runs as root. Fn+Q sends no key; its mode
 change shows in `/sys/firmware/acpi/platform_profile`. Fn+F1 (mute), volume and brightness are standard keys with Plasma's own bubbles. Logs: `journalctl --user -u laptop-control-fn`.
-The step `fn-keys` only sets keyfx's Fn+F9 and Fn+F12.
+The step `fn-keys` only sets Fn+F9 and Fn+F12.
 
 <a id="key-debounce"></a>
 ### Keyboards that type letters twice
@@ -392,7 +393,7 @@ keyboards type unfiltered.
 
 Left alone on purpose:
 
-- the laptop's own keyboard: keyfx needs to read it (typing glow, Fn+F11, Fn+F12), and the touchpad ignores your
+- the laptop's own keyboard: the keyboard lighting needs to read it (typing glow, Fn+F11, Fn+F12), and the touchpad ignores your
   palm while it is used. Add `"--builtin"` to `debounce.json` (below) if it ever starts doubling
 - security keys and barcode scanners, which really type the same character twice within milliseconds. Skip
   another device with `"--skip", "NAME"`
@@ -609,7 +610,7 @@ Checkup found these on the laptop and added them to its profile, so **Set up thi
 
 **Apps**
 ```bash
-sudo pacman -S --needed bup catgirldownloaderqt-git chntpw claude-desktop cups-browsed dolphin-plugins elisa espeak-ng etcher-bin extra-cmake-modules fcitx5 fcitx5-configtool fcitx5-gtk fcitx5-mozc fcitx5-qt fuse2 gamescope-session-cachyos github-cli gst-plugin-va gst-plugins-base gst-plugins-good guvcview handbrake httpdirfs intel-media-driver jdk17-openjdk komikku kup lenovolegionlinux-dkms lib32-gamemode lib32-vulkan-intel libreoffice-fresh-sdk libxml2-legacy mingw-w64-gcc nodejs noise-suppression-for-voice npm nvme-cli nvtop nyancat obs-studio okular openrgb papirus-icon-theme plasma-disks plasma-splash-nyarch powertop print-manager python-build python-installer qbittorrent qogir-icon-theme qpdf rustup s-tui sane-airscan skanpage solaar speech-dispatcher turbostat udftools vivaldi vlc-gui-qt vpl-gpu-rt vulkan-intel wit
+sudo pacman -S --needed bup catgirldownloaderqt-git chntpw claude-desktop cups-browsed dolphin-plugins elisa espeak-ng etcher-bin extra-cmake-modules fcitx5 fcitx5-configtool fcitx5-gtk fcitx5-mozc fcitx5-qt fuse2 gamescope-session-cachyos github-cli gst-plugin-va gst-plugins-base gst-plugins-good guvcview handbrake httpdirfs intel-media-driver jdk17-openjdk komikku kup lenovolegionlinux-dkms lib32-gamemode lib32-vulkan-intel libreoffice-fresh-sdk libxml2-legacy mingw-w64-gcc nodejs noise-suppression-for-voice npm nvme-cli nvtop nyancat obs-studio okular papirus-icon-theme plasma-disks plasma-splash-nyarch powertop print-manager python-build python-installer qbittorrent qogir-icon-theme qpdf rustup s-tui sane-airscan skanpage solaar speech-dispatcher turbostat udftools vivaldi vlc-gui-qt vpl-gpu-rt vulkan-intel wit
 ```
 
 **AUR apps**

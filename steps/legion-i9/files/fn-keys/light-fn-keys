@@ -1,37 +1,36 @@
 #!/usr/bin/env python3
-"""keyfx-fn-keys: give Fn+F9 and Fn+F12 one owner each in keyfx's config.
+"""light-fn-keys: Fn+F9 and Fn+F12 in the settings of Laptop Control's keyboard lighting.
 
   f9  = btop in Konsole
   f12 = off, because Plasma's own KCalc shortcut already answers the Calculator key
 
-keyfx falls back to f12 = "calculator" when the line is missing, so a missing line has to be
-added, not just an existing one changed. Comments and all other settings are kept.
-Usage: keyfx-fn-keys [--check]     keyfx re-reads its config by itself within a few seconds.
+A missing line is added, an existing one changed. Comments and all other settings are kept.
+Usage: light-fn-keys [--check]     The lighting reads its settings again by itself.
 """
 import os, re, sys, tomllib
 from pathlib import Path
 
-CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "keyfx" / "config.toml"
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "laptop-control" / "keyboard.toml"
 WANT = {"f9": "command:konsole -e btop", "f12": "off"}
-DEFAULTS = {"f9": "launcher", "f12": "calculator"}      # keyfx's own, used when a line is missing
+DEFAULTS = {"f9": "app", "f12": "off"}      # used when a line is missing
 
 if not CONFIG.exists():
-    print("keyfx isn't set up here, nothing to do"); sys.exit(0)
+    print("Laptop Control's keyboard lighting isn't set up here, nothing to do"); sys.exit(0)
 text = CONFIG.read_text()
 try:
     fn = tomllib.loads(text).get("fn", {})
 except tomllib.TOMLDecodeError as e:
-    print(f"{CONFIG} has an error, so keyfx ignores changes to it: {e}"); sys.exit(1)
+    print(f"{CONFIG} has an error, so changes to it are ignored: {e}"); sys.exit(1)
 
 
 def show(fn):
-    return ", ".join(f'{k} = "{fn[k]}"' if k in fn else f'{k} missing (keyfx uses "{DEFAULTS[k]}")' for k in WANT)
+    return ", ".join(f'{k} = "{fn[k]}"' if k in fn else f'{k} missing (it means "{DEFAULTS[k]}")' for k in WANT)
 
 
 if all(fn.get(k) == v for k, v in WANT.items()):
-    print("keyfx Fn keys are right:", show(fn)); sys.exit(0)
+    print("Fn+F9 and Fn+F12 are right:", show(fn)); sys.exit(0)
 if "--check" in sys.argv:
-    print("keyfx Fn keys need changing:", show(fn)); sys.exit(1)
+    print("Fn+F9 and Fn+F12 need changing:", show(fn)); sys.exit(1)
 
 lines = text.splitlines()
 head = next((i for i, l in enumerate(lines) if re.match(r"\s*\[\s*fn\s*\]\s*(#.*)?$", l)), None)
@@ -40,7 +39,7 @@ if head is None:
 end = next((i for i in range(head + 1, len(lines)) if re.match(r"\s*\[", lines[i])), len(lines))
 body = [l for l in lines[head + 1:end] if not re.match(r"\s*\"?(f9|f12)\"?\s*=", l)]
 new = "\n".join(lines[:head + 1] + [f'{k} = "{v}"' for k, v in WANT.items()] + body + lines[end:]) + "\n"
-after = tomllib.loads(new)                                # never save something keyfx can't read
+after = tomllib.loads(new)                                # never save something that can't be read back
 before = tomllib.loads(text)
 before.setdefault("fn", {}).update(WANT)
 if after != before:
