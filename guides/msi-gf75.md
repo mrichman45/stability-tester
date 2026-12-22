@@ -90,6 +90,7 @@ Checkup still tests the ones it can and says what to do.
 | Google Chrome | Chrome | automatic |
 | OnlyOffice (for documents that must look exactly like Word) | Word processor | optional (unticked) |
 | KNotes sticky notes in their own window | Sticky notes | optional (unticked) |
+| Keyboard filter: no more double letters from worn switches, on any keyboard you connect | Keyboards that type letters twice | automatic |
 
 ## Optional: the Nyarch look
 
@@ -303,6 +304,40 @@ Elsewhere: restart the router, or set DNS to `1.1.1.1, 9.9.9.9` in the Wi-Fi con
 
 - `wpa_supplicant ... multicast RX registrations are not supported`: Wi-Fi Direct isn't supported by the
   Wi-Fi driver. Normal Wi-Fi isn't affected.
+
+---
+
+<a id="key-debounce"></a>
+## Keyboards that type letters twice
+
+A hardware fault: worn or dirty switches register one press twice. The Logitech G613 does it in Windows too, and
+a test on 2026-12-22 caught B coming back 30 ms after it was let go. Cleaning the switch (keyboard off, cap off,
+compressed air, 20-30 presses) may cure it; otherwise the switch or keyboard needs replacing.
+
+Step `key-debounce` hides it on Linux for **every keyboard that gets plugged in or paired**, with nothing to set
+up. A root service takes each one over and types through a virtual keyboard, **NAME (filtered)**. A key that comes
+back within 45 ms of being let go counts as a bounce. Presses have no added delay, held keys stay held, and
+Shift, Ctrl, Alt and Meta aren't filtered. It has no network access and logs only totals per key. If it stops, the
+keyboards type unfiltered.
+
+Left alone on purpose:
+
+- a laptop's own keyboard, so the touchpad keeps ignoring your palm while typing. Add `--builtin` to `ExecStart` if
+  it ever starts doubling
+- security keys and barcode scanners, which really type the same character twice within milliseconds. Skip
+  another device with `--skip NAME`
+
+A letter still doubles: `sudo systemctl kill -s USR1 key-debounce`, then `journalctl -u key-debounce -n 20` shows what
+was dropped and which quick repeats (under 130 ms) were kept; raise the limit with `--ms 60`. Off:
+`sudo systemctl disable --now key-debounce`. Plasma's **Bounce keys** doesn't suit this: it measures from one press to
+the next, including the time the key is held, so a setting that catches the bounce also swallows real double letters.
+
+One key still doubles because its switch is far gone (the G613's B also repeated after 68-120 ms, as slow as a real
+double tap): give that key a longer limit with `--key B=125`, in a drop-in so Checkup's file stays as it is
+(`/etc/systemd/system/key-debounce.service.d/keys.conf`). Repeats between 45 and
+125 ms are then checked against the spelling dictionaries (`hunspell-en_us`, `hunspell-es_any`, `hunspell-he`):
+"rabbit" keeps its bb, "bbird" becomes bird. In passwords and codes a quick "bb" becomes one b, so tap it slowly
+there. Digits never get a longer limit, so the 77 in "177" stays.
 
 ---
 
