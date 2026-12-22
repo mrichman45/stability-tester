@@ -55,7 +55,7 @@ prompt; steps already done are skipped. A file changed on this laptop is never o
 offers to save that version to the repo instead, with usernames, drive IDs and the home network
 replaced by placeholders. Optional steps start unticked; `checkup-cli apply --optional` includes them.
 
-Not automated, because they happen outside CachyOS or inside another app: the installer itself (sections 1–2), the BIOS settings, Steam and Heroic settings inside the apps, adding the Game GPU widget to the panel, Waywallen's own settings, MControlCenter (only if the msi-ec driver recognises the laptop), the lib32-v4l-utils workaround, and Secure Boot's Setup Mode and key enrolment (section 9).
+Not automated, because they happen outside CachyOS or inside another app: the installer itself (sections 1–2), the BIOS settings, Steam and Heroic settings inside the apps, adding the Game GPU widget to the panel, Waywallen's own settings, the lib32-v4l-utils workaround, and Secure Boot's Setup Mode and key enrolment (section 9).
 Checkup still tests the ones it can and says what to do.
 
 | Step | Guide section | How |
@@ -69,7 +69,7 @@ Checkup still tests the ones it can and says what to do.
 | Bigger audio buffer for every app (no hiccups in games) | Audio buffer for every app (stops hiccups) | automatic |
 | NTFS flash drives: repair tools and fallback driver | NTFS flash drives (read and write) | automatic |
 | MSI fan, power and battery driver (full msi-ec, built for this laptop) | Fans, power modes, battery (MSI Center replacement) | automatic |
-| Fans, Cooler Boost and battery limit (MControlCenter) | Fans, power modes, battery (MSI Center replacement) | you do it; Checkup checks — only when [ -d /sys/devices/platform/msi-ec ] |
+| Laptop Control: the MSI Center replacement (power modes, Cooler Boost, charge limit, camera, keyboard light, speaker tuning, panel widget) | Fans, power modes, battery (MSI Center replacement) | automatic |
 | MSI's own speaker tuning (Nahimic's correction for this model, run by PipeWire) | Speaker tuning (from MSI's Nahimic) | optional (unticked) |
 | Gaming stack: Steam, Heroic, Lutris, MangoHud, proton-cachyos, GE-Proton | 4. Gaming | automatic |
 | Bigger NVIDIA shader cache | 4. Gaming | automatic |
@@ -277,8 +277,8 @@ a reboot, until you click it back on. Icon: green dot = on, red slash = off, fad
 <a id="msi-ec"></a>
 ## Fans, power modes, battery (MSI Center replacement)
 
-The kernel's own `msi-ec` driver only knows a few laptops and refuses this one (board MS-17F4), so nothing appeared
-and the MControlCenter step stayed hidden. Step `msi-ec` installs the full driver
+The kernel's own `msi-ec` driver only knows a few laptops and refuses this one (board MS-17F4), so nothing
+appeared. Step `msi-ec` installs the full driver
 ([msi-ec](https://github.com/BeardOverflow/msi-ec) 0.19), which lists this board's firmware (`17F4EMS1.1xx`).
 The source is in this repo, not the AUR, and DKMS rebuilds it after every kernel update. Restart once afterwards.
 
@@ -298,8 +298,9 @@ cat /sys/devices/platform/msi-ec/fw_version
 echo on | sudo tee /sys/devices/platform/msi-ec/cooler_boost
 ```
 
-The battery limit and keyboard backlight use the standard Linux interfaces, so look for them in KDE's power settings and
-brightness popup. **Not covered:** custom fan curves. On a kernel that only accepts signed modules
+**Laptop Control** (step `laptop-control`, [its repo](https://github.com/mrichman45/laptop-control)) has all of this in an app and a panel
+widget: right-click the panel, **Add Widgets**, **Laptop Control**. In a terminal: `laptopctl status`, `laptopctl mode quiet`,
+`laptopctl set fan_full on`, `laptopctl charge-level 60`. It replaces MControlCenter. **Not covered:** custom fan curves. On a kernel that only accepts signed modules
 (`linux-cachyos-eac`) the driver can't load; start the normal kernel to use it.
 
 **It doesn't load:** `sudo dmesg | grep msi_ec`. "Not supported" means the EC firmware has another name than expected.
