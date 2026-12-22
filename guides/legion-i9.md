@@ -240,7 +240,6 @@ enrolment (section 17), Steam/Heroic settings, and Bottles (Flatpak only). Check
 | NTFS USB drives open even after Windows (in-use mark cleared automatically) | USB drives that won't open after Windows | automatic |
 | The LTS kernel starts by default | Kernel and stability settings | automatic |
 | Drive health warnings, monthly scrub, and trim done once | Kernel and stability settings | automatic |
-| Legion module reloads itself after a driver update | If the Legion module stops being loaded | automatic |
 | LenovoLegionLinux: fans, Fn+Q modes, battery limit | Fans, power modes, battery (Vantage replacement) | automatic |
 | legiond: fan, CPU and GPU control off (the firmware runs the fans) | Enable legiond (automatic fan profiles) | automatic — only when [ -d /usr/share/legion_linux ] &#124;&#124; [ -d /etc/legion_linux ] |
 | PRIME offload tools, Intel Vulkan, nvidia-persistenced off | 3. Graphics: which GPU runs what | automatic |
@@ -284,18 +283,19 @@ enrolment (section 17), Steam/Heroic settings, and Bottles (Flatpak only). Check
 <a id="legion-services"></a>
 ## Custom Legion services (power, audio, GPU)
 
-These are the services written for this laptop. The files live in `tools/legion/` in this repo, with
-`__USER__` and `__NTFS_UUID__` as placeholders; Checkup fills those in when it installs them and puts the
-placeholders back when it saves your edits to the repo. **Set up this laptop** installs all of them;
-the *Legion services* check reports anything missing, switched off or edited since the repo copy.
+Since Laptop Control 0.6.0 these are part of [Laptop Control](#laptop-control), and only run on the Legion. They keep their
+names. Your own values go in `/etc/laptop-control/legion-system.conf`, `/etc/laptop-control/legion-power.conf` and
+`~/.config/laptop-control/legion-session.conf` (same names as at the top of each script); updates don't touch those files.
+Only the drive repair script stays in this repo, in `tools/legion/`, with `__NTFS_UUID__` as a placeholder that Checkup
+fills in.
 
 | File | Where it goes | What it does |
 |---|---|---|
-| `legion-system` + `legion-system.service` | `/usr/local/bin`, `/etc/systemd/system` | The one root service: wakes the RTX, sets CPU speed caps and fans per Fn+Q mode (red: the firmware's curve, full speed while the CPU or GPU is at 80 °C or more until both are back at 75 °C), holds the CPU's long-term power cap at 125 W in red on the charger (`RED_PL1`; the replacement motherboard's controller sets 80 W), keeps power-profiles-daemon in step, runs nvidia-powerd only on the charger, then calls legion-power. Also turns the RTX's HDMI audio on and off with displays plugged into the RTX (`HDMI_AUTO`, signalled by a udev rule), and leaves the fans alone while Laptop Control holds them at full speed |
-| `legion-power` | `/usr/local/bin` | Battery vs charger tuning; stops GPU-polling user services (nvstats) on battery |
-| `legion-system-10-modprobe.conf`, `legion-modules.conf` | `/etc/systemd/system/legion-system.service.d/10-modprobe.conf`, `/etc/modules-load.d/legion.conf` | Loads the `legion_laptop` module at boot and before legion-system |
-| `legion-session` + `legion-session.service` | `~/.local/bin`, `~/.config/systemd/user` | The one per-login service: headset switching (Bluetooth, USB dock, HDMI), call mode, speaker wake, weekly update reminder, repairs its own audio configs, restarts Steam on the right GPU when the charger is plugged in or out (`STEAM_WATCH`), runs `gpu-app --auto` when a game or emulator is installed (`MENU_WATCH`), and runs the keyboard lighting, OpenRGB and keyfx, starting them again if they stop (`KEYBOARD`) |
-| `gpu-run`, `game-gpu`, `steam-gpu`, `gpu-app` | `~/.local/bin` | Start an app on the RTX on the charger, Intel on battery (`gpu-run --which` shows which); `game-gpu` and `steam-gpu` also turn MangoHud on, for games only |
+| `legion-system` + `legion-system.service` | `/usr/lib/laptop-control/legion`; switch: **Power automation** | The one root service: wakes the RTX, sets CPU speed caps and fans per Fn+Q mode (red: the firmware's curve, full speed while the CPU or GPU is at 80 °C or more until both are back at 75 °C), holds the CPU's long-term power cap at 125 W in red on the charger (`RED_PL1`; the replacement motherboard's controller sets 80 W), keeps power-profiles-daemon in step, runs nvidia-powerd only on the charger, then calls legion-power. Also turns the RTX's HDMI audio on and off with displays plugged into the RTX (`HDMI_AUTO`, signalled by a udev rule), and leaves the fans alone while Laptop Control holds them at full speed |
+| `legion-power` | `/usr/lib/laptop-control/legion` | Battery vs charger tuning; stops GPU-polling user services (nvstats) on battery |
+| `legion.conf`, `90-laptop-control-legion.hook` | `/etc/modules-load.d`, `/usr/share/libalpm/hooks` | Loads the `legion_laptop` module at boot, and again after a driver update |
+| `legion-session` + `legion-session.service` | `/usr/lib/laptop-control/legion`; switch: **Session automation** | The one per-login service: headset switching (Bluetooth, USB dock, HDMI), call mode, speaker wake, weekly update reminder, repairs its own audio configs, restarts Steam on the right GPU when the charger is plugged in or out (`STEAM_WATCH`), runs `gpu-app --auto` when a game or emulator is installed (`MENU_WATCH`), and runs the keyboard lighting, OpenRGB and keyfx, starting them again if they stop (`KEYBOARD`) |
+| `gpu-run`, `game-gpu`, `steam-gpu`, `gpu-app` | links in `~/.local/bin` | Start an app on the RTX on the charger, Intel on battery (`gpu-run --which` shows which); `game-gpu` and `steam-gpu` also turn MangoHud on, for games only |
 | `ntfs-autofix.sh` | `/usr/local/sbin` | Repairs a dirty NTFS data drive at boot so it still mounts (`--install` sets up its boot service) |
 
 Also needed: `legiond` and `legiond-onresume` from LenovoLegionLinux on (with `fan_control=false`), `legiond-cpuset.timer` off,
