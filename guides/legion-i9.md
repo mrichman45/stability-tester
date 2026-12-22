@@ -353,7 +353,7 @@ the Lenovo keys do what they do on Windows and show Plasma's on-screen display (
 | Fn+F9 | keyfx: btop in Konsole (`f9 = "command:konsole -e btop"` under `[fn]` in `~/.config/keyfx/config.toml`) |
 | Fn+F4 | Plasma mutes the microphone; the bubble shows muted or on |
 | Fn+F8 | Airplane mode; the bubble shows on or off (`/sys/class/rfkill`) |
-| Fn+F10 | Touchpad: the key only ever sends "touchpad off", so `legion-fn` toggles it through KWin, like Windows |
+| Fn+F10 | Touchpad on/off. The firmware switches it and `legion-fn` sets KDE's own switch to match. Check the firmware's: `sudo grep -i touchpad /sys/kernel/debug/ideapad/status` |
 | Caps Lock, Num Lock | A bubble when either changes, read from the keyboard's own lights (`/sys/class/leds/input*::capslock`) |
 | Fn+F12 | KCalc, from Plasma's own shortcut. keyfx also opened one (`f12 = "calculator"`), which gave two windows; the step sets `f12 = "off"` |
 
@@ -362,7 +362,7 @@ Fn+R, Fn+Esc, Fn+PrtSc and Fn+N arrive on the **Legion WMI hotkeys** input devic
 (keyboard lighting): one owner per key. The serial number is
 root-only by default; `/etc/tmpfiles.d/legion-serial.conf` makes that one value readable at each boot. `/etc/udev/rules.d/70-legion-fn-keys.rules`
 gives the logged-in user access to that device and to **Ideapad extra buttons** (Fn+F4 `KEY_MICMUTE`, Fn+F8
-`KEY_RFKILL`, Fn+F10 `KEY_TOUCHPAD_OFF`), neither of which carries ordinary typing, so nothing runs as root. Fn+Q sends no key; its mode
+`KEY_RFKILL`, Fn+F10 `KEY_TOUCHPAD_ON`/`_OFF`), neither of which carries ordinary typing, so nothing runs as root. Fn+Q sends no key; its mode
 change shows in `/sys/firmware/acpi/platform_profile`. Fn+F1 (mute), volume and brightness are standard keys with Plasma's own bubbles. Logs: `journalctl --user -u legion-fn`.
 
 <a id="key-debounce"></a>
