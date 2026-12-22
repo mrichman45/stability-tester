@@ -274,6 +274,7 @@ WinBoat, and Bottles (Flatpak only). Checkup still tests the ones it can and say
 | Bigger NVIDIA shader cache | 6. Gaming | automatic |
 | Pad Control: the DSX replacement (lightbar, adaptive triggers, Xbox mode, remaps, gyro, game profiles, panel widget) | 6. Gaming | automatic |
 | Lenovo Fn keys like on Windows (Lenovo Hotkeys): on-screen display for Fn+Q, Fn+R, Fn+Esc, Fn+F4, Fn+F8, Fn+F10, Caps Lock, Num Lock; Fn+PrtSc, Fn+N; Fn+F9 btop and one calculator for Fn+F12 (keyfx) | Lenovo Fn keys and on-screen display | automatic |
+| Logitech G613: stop worn switches typing letters twice (filters only that keyboard) | Logitech G613 typing letters twice | automatic — only when a G613 is connected |
 | Games capped at 60 FPS (Shift+F1: 144, then no cap) | Frame rate cap | automatic |
 | The Convergence: Seamless Co-op or Solo picker | Step 7: Choose Seamless Co-op or Solo each launch | optional (unticked) — only when [ -d ~/Games/ConvergenceER ] |
 | WinBoat with working USB passthrough | 9. WinBoat: Windows apps, with your shares | optional (unticked) |
@@ -365,6 +366,23 @@ root-only by default; `/etc/tmpfiles.d/legion-serial.conf` makes that one value 
 gives the logged-in user access to that device and to **Ideapad extra buttons** (Fn+F4 `KEY_MICMUTE`, Fn+F8
 `KEY_RFKILL`, Fn+F10 `KEY_TOUCHPAD_OFF`), neither of which carries ordinary typing, so nothing runs as root. Fn+Q sends no key; its mode
 change shows in `/sys/firmware/acpi/platform_profile`. Fn+F1 (mute), volume and brightness are standard keys with Plasma's own bubbles. Logs: `journalctl --user -u legion-fn`.
+
+<a id="g613-debounce"></a>
+### Logitech G613 typing letters twice
+
+A hardware fault: worn or dirty switches register one press twice. It happens in Windows too, and a test on
+2026-12-22 caught B coming back 30 ms after it was let go. Cleaning the switch (keyboard off, cap off,
+compressed air, 20-30 presses) may cure it; otherwise the switch or keyboard needs replacing.
+
+Step `g613-debounce` hides it on Linux. A root service takes over the G613 only and types through a virtual
+keyboard, **G613 Keyboard (filtered)**. A key that comes back within 45 ms of being let go counts as a bounce.
+Presses have no added delay, held keys stay held, and Shift, Ctrl, Alt and Meta aren't filtered. The laptop's
+own keyboard isn't touched. It has no network access and logs only hourly totals of dropped presses per key
+(`journalctl -u g613-debounce`). If it stops, the keyboard types normally, unfiltered.
+
+- Off for good: `sudo systemctl disable --now g613-debounce`. Other limit: add `--ms 60` to `ExecStart`.
+- Plasma's **Bounce keys** doesn't suit this: it measures from one press to the next, including the time the key is
+  held, so a setting that catches the bounce also swallows real double letters.
 
 <a id="webcam-switch"></a>
 ### Webcam Switch (software camera switch)

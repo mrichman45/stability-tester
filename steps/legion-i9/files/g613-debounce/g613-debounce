@@ -1,0 +1,269 @@
+#!/usr/bin/env python3
+"""g613-debounce: stops a Logitech G613 with worn switches from typing letters twice.
+
+The keyboard sends down-up-down-up for one press (B: second press 30 ms after letting go,
+measured 2026-12-22; it does the same in Windows). Plasma's Bounce keys measures from press to
+press, so a delay that catches this also swallows real double letters. This measures from letting
+go to the next press, and only on the G613:
+
+  - it takes over the G613 and types through a virtual keyboard, "G613 Keyboard (filtered)"
+  - presses go straight through, with no added delay
+  - a key's release waits MS milliseconds; if the same key comes back within that time it was a
+    bounce, so both are dropped and the key simply stays down (held keys in games stay held)
+  - pressing any other key sends waiting releases first, so the typing order never changes
+  - Shift, Ctrl, Alt and Meta aren't delayed at all
+
+If this stops or crashes, the kernel hands the keyboard back and it types normally, unfiltered.
+It never records what is typed: the log only gets hourly totals of dropped bounces per key.
+Runs as root (g613-debounce.service), without network access. Standard library only.
+Usage: g613-debounce [--ms 45]
+"""
+import fcntl, glob, os, re, select, signal, struct, sys, time
+
+MATCH = "G613"
+MS = 45                                  # a real second tap takes longer than this
+FMT = "llHHi"; SIZE = struct.calcsize(FMT)
+EV_SYN, EV_KEY, EV_REL, EV_LED, EV_REP = 0, 1, 2, 0x11, 0x14
+SYN_DROPPED, KEY_A = 3, 30
+MODIFIERS = {29, 42, 54, 56, 97, 100, 125, 126}
+# numbers from linux/input.h and linux/uinput.h (the uinput ones as in Pad Control)
+EVIOCGRAB, EVIOCSCLOCKID, EVIOCGKEY96 = 0x40044590, 0x400445A0, 0x80604518
+UI_DEV_CREATE, UI_DEV_DESTROY, UI_DEV_SETUP = 0x5501, 0x5502, 0x405C5503
+UI_SET_EVBIT, UI_SET_KEYBIT, UI_SET_RELBIT, UI_SET_LEDBIT = 0x40045564, 0x40045565, 0x40045566, 0x40045569
+BUS_VIRTUAL = 6
+
+
+def log(*a):
+    print(*a, flush=True)
+
+
+def read(path):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+class Debouncer:
+    """The filter itself, without any devices: feed it key events, get back what to type."""
+
+    def __init__(self, seconds):
+        self.limit = seconds
+        self.down = set()                # keys that are down on the virtual keyboard
+        self.waiting = {}                # key -> time it was let go, release not sent yet
+        self.last_up = {}                # key -> time it was last let go
+        self.dropped = set()             # keys whose press was dropped: drop the release too
+        self.bounces = {}
+
+    def _out(self, code, value):
+        (self.down.add if value else self.down.discard)(code)
+        return (code, value)
+
+    def _flush(self, codes=None):
+        codes = [c for c in self.waiting if codes is None or c in codes]
+        for c in codes:
+            del self.waiting[c]
+        return [self._out(c, 0) for c in codes]
+
+    def _bounce(self, code):
+        self.bounces[code] = self.bounces.get(code, 0) + 1
+        return []
+
+    def feed(self, code, value, t):
+        if value == 2:                                   # the virtual keyboard repeats by itself
+            return []
+        if code in MODIFIERS or 0x100 <= code < 0x160:   # modifiers and buttons: never delayed
+            return (self._flush() if value else []) + [self._out(code, value)]
+        if value:
+            if code in self.waiting:
+                if t - self.waiting[code] < self.limit:
+                    del self.waiting[code]               # still held as far as anyone can tell
+                    return self._bounce(code)
+            elif t - self.last_up.get(code, -1e9) < self.limit:
+                self.dropped.add(code)                   # its release already went out
+                return self._bounce(code)
+            return self._flush() + [self._out(code, 1)]
+        self.last_up[code] = t
+        if code in self.dropped:
+            self.dropped.discard(code)
+            return []
+        if code in self.down:
+            self.waiting[code] = t
+        return []
+
+    def expire(self, now):
+        return self._flush([c for c, t in self.waiting.items() if now - t >= self.limit])
+
+    def next_deadline(self):
+        return min(self.waiting.values()) + self.limit if self.waiting else None
+
+    def resync(self, really_down):
+        """After the kernel dropped events: let go of keys that aren't down any more."""
+        self.waiting.clear(); self.dropped.clear()
+        return [self._out(c, 0) for c in sorted(self.down - really_down)]
+
+
+# ---------- devices ----------
+
+def bits(text):
+    """The kernel's capability bitmap (hex words, highest first) as a set of numbers."""
+    out = set()
+    for i, word in enumerate(reversed(text.split())):
+        v = int(word, 16)
+        out.update(i * 64 + b for b in range(64) if v >> b & 1)
+    return out
+
+
+def find_keyboard():
+    for d in sorted(glob.glob("/sys/class/input/event*")):
+        if MATCH not in read(f"{d}/device/name"):
+            continue
+        if "/devices/virtual/input/" in os.path.realpath(d):    # our own virtual keyboard
+            continue
+        if KEY_A in bits(read(f"{d}/device/capabilities/key")):
+            return d
+    return None
+
+
+class Virtual:
+    def __init__(self, sysdir, name):
+        cap = lambda k: bits(read(f"{sysdir}/device/capabilities/{k}"))
+        self.leds = cap("led")
+        self.fd = os.open("/dev/uinput", os.O_RDWR | os.O_NONBLOCK)
+        try:
+            for ev, codes, op in ((EV_KEY, cap("key"), UI_SET_KEYBIT), (EV_REL, cap("rel"), UI_SET_RELBIT),
+                                  (EV_LED, self.leds, UI_SET_LEDBIT)):
+                if codes:
+                    fcntl.ioctl(self.fd, UI_SET_EVBIT, ev)
+                    for c in codes:
+                        fcntl.ioctl(self.fd, op, c)
+            fcntl.ioctl(self.fd, UI_SET_EVBIT, EV_REP)
+            fcntl.ioctl(self.fd, UI_DEV_SETUP, struct.pack("4H80sI", BUS_VIRTUAL, 0x046D, 0x0613, 1, name.encode()[:79], 0))
+            fcntl.ioctl(self.fd, UI_DEV_CREATE)
+        except OSError:
+            os.close(self.fd); raise
+
+    def send(self, events):
+        """events: (type, code, value); each is followed by its own SYN_REPORT, in one write."""
+        if events:
+            os.write(self.fd, b"".join(struct.pack(FMT, 0, 0, t, c, v) + struct.pack(FMT, 0, 0, EV_SYN, 0, 0)
+                                       for t, c, v in events))
+
+    def close(self):
+        try:
+            fcntl.ioctl(self.fd, UI_DEV_DESTROY)
+        finally:
+            os.close(self.fd)
+
+
+def keys_down(fd):
+    buf = bytearray(96)
+    fcntl.ioctl(fd, EVIOCGKEY96, buf)
+    return {i * 8 + b for i, v in enumerate(buf) for b in range(8) if v >> b & 1}
+
+
+def grab_when_idle(fd):
+    """Take the keyboard over only while no key is down, or that key would look stuck."""
+    while True:
+        while keys_down(fd):
+            time.sleep(0.05)
+        fcntl.ioctl(fd, EVIOCGRAB, 1)
+        if not keys_down(fd):
+            return
+        fcntl.ioctl(fd, EVIOCGRAB, 0)
+
+
+def key_name(code, _cache={}):
+    if not _cache:
+        for line in read("/usr/include/linux/input-event-codes.h").splitlines():
+            m = re.match(r"#define\s+KEY_(\w+)\s+(\d+)\b", line)
+            if m:
+                _cache.setdefault(int(m.group(2)), m.group(1))
+        _cache.setdefault(-1, "")
+    return _cache.get(code, f"key {code}")
+
+
+def totals(deb):
+    if deb.bounces:
+        items = sorted(deb.bounces.items(), key=lambda x: -x[1])
+        log(f"dropped {sum(deb.bounces.values())} double presses:", ", ".join(f"{key_name(c)} {n}" for c, n in items))
+        deb.bounces.clear()
+
+
+def pump(src, out, deb, stop=lambda: False, held=keys_down):
+    """Move events from the keyboard to the virtual one until the keyboard goes away."""
+    next_total = time.monotonic() + 3600
+    send = lambda keys: out.send([(EV_KEY, c, v) for c, v in keys])
+    while not stop():
+        due = deb.next_deadline()
+        wait = min(x for x in (due, next_total) if x is not None) - time.monotonic()
+        ready = select.select([src, out.fd], [], [], max(0.0, min(wait, 5.0)))[0]
+        if src in ready:
+            try:
+                data = os.read(src, SIZE * 64)
+            except BlockingIOError:
+                data = None
+            except OSError:
+                data = b""
+            if data == b"":
+                send(deb.resync(set())); return
+            for i in range(0, len(data or b"") - SIZE + 1, SIZE):
+                s, us, typ, code, val = struct.unpack(FMT, data[i:i + SIZE])
+                if typ == EV_KEY:
+                    send(deb.feed(code, val, s + us / 1e6))
+                elif typ == EV_REL:
+                    out.send([(typ, code, val)])
+                elif typ == EV_SYN and code == SYN_DROPPED:
+                    send(deb.resync(held(src)))
+        if out.fd in ready:                              # Caps Lock and other lights
+            try:
+                data = os.read(out.fd, SIZE * 64)
+                for i in range(0, len(data) - SIZE + 1, SIZE):
+                    if struct.unpack(FMT, data[i:i + SIZE])[2] == EV_LED:
+                        os.write(src, data[i:i + SIZE] + struct.pack(FMT, 0, 0, EV_SYN, 0, 0))
+            except OSError:
+                pass
+        now = time.monotonic()
+        send(deb.expire(now))
+        if now >= next_total:
+            totals(deb); next_total = now + 3600
+
+
+def main():
+    ms = float(sys.argv[sys.argv.index("--ms") + 1]) if "--ms" in sys.argv else MS
+    stopping = []
+    for s in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(s, lambda *_: (stopping.append(1), signal.signal(signal.SIGINT, signal.SIG_DFL)))
+    log(f"looking for the {MATCH} (dropping repeats within {ms:g} ms of letting go)")
+    while not stopping:
+        d = find_keyboard()
+        if not d:
+            time.sleep(2); continue
+        src = virt = None
+        deb = Debouncer(ms / 1000)
+        try:
+            src = os.open(f"/dev/input/{os.path.basename(d)}", os.O_RDWR | os.O_NONBLOCK)
+            fcntl.ioctl(src, EVIOCSCLOCKID, struct.pack("i", time.CLOCK_MONOTONIC))
+            virt = Virtual(d, f"{read(f'{d}/device/name')} (filtered)")
+            time.sleep(1)                                # let Plasma open the virtual keyboard first
+            grab_when_idle(src)
+            while True:                                  # events from before the grab were already typed
+                try:
+                    if not os.read(src, SIZE * 64): break
+                except BlockingIOError:
+                    break
+            log("filtering", read(f"{d}/device/name"), f"({os.path.basename(d)})")
+            pump(src, virt, deb, stop=lambda: bool(stopping))
+            if not stopping:
+                log("keyboard went away; waiting for it")
+        except OSError as e:
+            log("error:", e); time.sleep(3)
+        finally:
+            totals(deb)
+            if virt: virt.close()
+            if src is not None: os.close(src)            # also gives the keyboard back
+
+
+if __name__ == "__main__":
+    main()
