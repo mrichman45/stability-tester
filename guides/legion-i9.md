@@ -352,7 +352,7 @@ Plasma's on-screen display (the volume bubble) for them:
 | Fn+Esc | Fn Lock; the bubble shows on or off (`/sys/bus/platform/devices/VPC2004:00/fn_lock`) |
 | Fn+PrtSc | Area screenshot with Spectacle, like the Snipping Tool |
 | Fn+N | A notification with the model, machine type, serial number and BIOS version |
-| Fn+F9 | Lenovo Smart Key: opens the app launcher (on Windows, Lenovo's quick-launch panel) |
+| Fn+F9 | Lenovo Smart Key (on Windows, Lenovo's quick-launch panel): opens btop, the system monitor, in Konsole |
 | Fn+F12 | The Calculator key: KCalc. One press used to open two KCalc windows at once (the key arrives once); KCalc's menu entry now starts it through `/usr/local/bin/kcalc-once`, which allows one copy at a time |
 
 Fn+R, Fn+Space, Fn+Esc, Fn+PrtSc and Fn+N arrive on the **Legion WMI hotkeys** input device (scan codes

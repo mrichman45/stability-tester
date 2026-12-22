@@ -1,7 +1,7 @@
 # title: Lenovo Fn keys like on Windows, with an on-screen display (Fn+Q, Fn+R, Fn+Space, Fn+Esc, Fn+PrtSc, Fn+N, Fn+F9, one calculator for Fn+F12)
 # section: Lenovo Fn keys and on-screen display
 # default: on
-# after: Fn+Q shows the power mode, Fn+R switches the screen between its highest and lowest refresh rate, Fn+Space and Fn+Esc show a bubble, Fn+PrtSc takes an area screenshot, Fn+N shows device information, Fn+F9 (Lenovo Smart Key) opens the app launcher. If the keys do nothing until you log out and in once, that's the new device permission taking effect.
+# after: Fn+Q shows the power mode, Fn+R switches the screen between its highest and lowest refresh rate, Fn+Space and Fn+Esc show a bubble, Fn+PrtSc takes an area screenshot, Fn+N shows device information, Fn+F9 (Lenovo Smart Key) opens btop. If the keys do nothing until you log out and in once, that's the new device permission taking effect.
 . "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 
 check() {
