@@ -5,18 +5,19 @@ of Lenovo's "Lenovo Hotkeys" app.
 
   Fn+Q      power mode: the firmware switches it; this shows the new mode
   Fn+R      switches the built-in screen between its highest and lowest refresh rate
-  Fn+Space  keyboard lighting: the firmware cycles the profiles; this shows a bubble
   Fn+Esc    Fn Lock: shows on or off
   Fn+PrtSc  area screenshot (Spectacle), like the Snipping Tool
   Fn+N      device information: model, machine type, serial number, BIOS
-  Fn+F9     Lenovo Smart Key (on Windows, Lenovo's quick-launch panel): opens btop in Konsole
   Fn+F4     mic mute: shows whether the microphone is now muted
   Fn+F8     airplane mode: shows on or off
   Fn+F10    touchpad: the key only ever sends "off"; here it toggles, like on Windows
   Caps Lock / Num Lock: shows on or off (read from the keyboard's lights)
 
-Fn+R, Fn+Space, Fn+Esc, Fn+PrtSc and Fn+N arrive on the "Legion WMI hotkeys" input device
-(scan codes 0x10, 0x25, 0x02, 0x2d, 0x2a, and 0x01 for Fn+F9; tested 2026-12-22). A udev rule gives the logged-in
+Fn+Space, Fn+F9, Fn+F11 and Fn+F12 belong to keyfx (the keyboard-lighting service, 2026-12-07),
+so they're left alone here: one owner per key.
+
+Fn+R, Fn+Esc, Fn+PrtSc and Fn+N arrive on the "Legion WMI hotkeys" input device
+(scan codes 0x10, 0x02, 0x2d, 0x2a; tested 2026-12-22). A udev rule gives the logged-in
 user access to that device and to "Ideapad extra buttons" (Fn+F4 KEY_MICMUTE, Fn+F8 KEY_RFKILL,
 Fn+F10 KEY_TOUCHPAD_OFF); neither carries ordinary typing. Fn+Q sends no key: its mode change
 shows in platform_profile.
@@ -37,7 +38,8 @@ KEYCODES = {KEY_MICMUTE: "micmute", KEY_RFKILL: "airplane", KEY_TOUCHPAD_TOGGLE:
             KEY_TOUCHPAD_ON: "touchpad", KEY_TOUCHPAD_OFF: "touchpad"}
 EV_KEY, EV_MSC, MSC_SCAN = 1, 4, 4
 FMT = "llHHi"; SIZE = struct.calcsize(FMT)
-ACTIONS = {0x10: "refresh", 0x25: "lighting", 0x02: "fnlock", 0x2D: "snip", 0x2A: "info", 0x01: "smartkey"}
+# Fn+Space (0x25) and Fn+F9 (0x01) arrive here too but belong to keyfx
+ACTIONS = {0x10: "refresh", 0x02: "fnlock", 0x2D: "snip", 0x2A: "info"}
 MODES = {"quiet": ("power-profile-power-saver-symbolic", "Quiet mode (blue)"),
          "low-power": ("power-profile-power-saver-symbolic", "Quiet mode (blue)"),
          "balanced": ("power-profile-balanced-symbolic", "Balanced mode (white)"),
@@ -109,17 +111,6 @@ def refresh_toggle():
         osd("video-display", f"Refresh rate: couldn't switch to {hz} Hz")
 
 
-def lighting():
-    """The firmware cycles the lighting profiles itself; Linux can't read which one is on."""
-    leds = glob.glob(f"{SYS}/class/leds/*kbd_backlight*")
-    if leds:
-        time.sleep(0.2)
-        b, m = read(f"{leds[0]}/brightness"), read(f"{leds[0]}/max_brightness")
-        if b.isdigit() and m.isdigit() and int(m) > 0:
-            osd("input-keyboard-brightness", f"Keyboard light: {b} of {m}"); return
-    osd("input-keyboard-brightness", "Keyboard lighting: next profile")
-
-
 def fn_lock():
     time.sleep(0.2)                        # let the firmware switch first
     v = read(FN_LOCK)
@@ -154,18 +145,6 @@ def device_info():
     lines.append(f"Serial number: {serial or 'not readable (run the fn-keys step in Checkup, or: sudo cat /sys/class/dmi/id/product_serial)'}")
     if bios: lines.append(f"BIOS: {bios}")
     notify("Device information", "\n".join(lines), "computer-laptop", 15000)
-
-
-def smart_key():
-    """Lenovo's Smart Key opens a quick-launch panel on Windows; here it opens btop, the system
-    monitor, in a terminal (the Super key already opens the app launcher)."""
-    if not shutil.which("btop"):
-        osd("utilities-system-monitor", "Fn+F9: btop isn't installed (sudo pacman -S btop)"); return
-    term = next((t for t in ("konsole", "kitty", "alacritty", "foot") if shutil.which(t)), None)
-    if not term:
-        osd("utilities-system-monitor", "Fn+F9: no terminal found for btop"); return
-    subprocess.Popen([term, "-e", "btop"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL, start_new_session=True)
 
 
 def mic_mute():
@@ -253,7 +232,7 @@ def led_state(kind):
     return None if not vals else any(int(v) > 0 for v in vals)
 
 
-HANDLERS = {"micmute": mic_mute, "airplane": airplane, "touchpad": touchpad, "smartkey": smart_key, "refresh": refresh_toggle, "lighting": lighting, "fnlock": fn_lock, "snip": snip, "info": device_info}
+HANDLERS = {"micmute": mic_mute, "airplane": airplane, "touchpad": touchpad, "refresh": refresh_toggle, "fnlock": fn_lock, "snip": snip, "info": device_info}
 
 
 # ---------- the input devices, the power mode and the lock lights ----------

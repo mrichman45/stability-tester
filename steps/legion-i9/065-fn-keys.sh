@@ -1,7 +1,7 @@
-# title: Lenovo Fn keys like on Windows (Lenovo Hotkeys): on-screen display for Fn+Q, Fn+R, Fn+Space, Fn+Esc, Fn+F4, Fn+F8, Fn+F10, Caps Lock, Num Lock; Fn+PrtSc, Fn+N, Fn+F9; one calculator for Fn+F12
+# title: Lenovo Fn keys like on Windows (Lenovo Hotkeys): on-screen display for Fn+Q, Fn+R, Fn+Esc, Fn+F4, Fn+F8, Fn+F10, Caps Lock, Num Lock; Fn+PrtSc, Fn+N; Fn+F9 btop and one calculator for Fn+F12 (keyfx)
 # section: Lenovo Fn keys and on-screen display
 # default: on
-# after: Fn+Q shows the power mode, Fn+R switches the screen between its highest and lowest refresh rate, Fn+Space and Fn+Esc show a bubble, Fn+PrtSc takes an area screenshot, Fn+N shows device information, Fn+F9 (Lenovo Smart Key) opens btop. Fn+F4 (mic), Fn+F8 (airplane mode), Caps Lock and Num Lock show their state; Fn+F10 toggles the touchpad. If the keys do nothing until you log out and in once, that's the new device permission taking effect.
+# after: Fn+Q shows the power mode, Fn+R switches the screen between its highest and lowest refresh rate, Fn+Esc shows Fn Lock, Fn+F4/F8 show the mic and airplane mode, Fn+F10 toggles the touchpad, Caps Lock and Num Lock show a bubble, Fn+PrtSc takes an area screenshot, Fn+N shows device information. keyfx keeps Fn+Space, Fn+F9 (now btop) and Fn+F11; Fn+F12 is left to Plasma's KCalc shortcut. If the keys do nothing until you log out and in once, that's the new device permission taking effect.
 . "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
 
 check() {
@@ -9,10 +9,12 @@ check() {
   same_as "$(F 70-legion-fn-keys.rules)" /etc/udev/rules.d/70-legion-fn-keys.rules || return
   same_as "$(F legion-fn.service)" ~/.config/systemd/user/legion-fn.service || return
   same_as "$(F legion-serial.conf)" /etc/tmpfiles.d/legion-serial.conf || return
-  if [ -x /usr/bin/kcalc ]; then
-    same_as "$(F kcalc)" /usr/local/bin/kcalc || return
-    ! grep -qs 'kcalc-once' ~/.local/share/applications/org.kde.kcalc.desktop || { echo "an earlier KCalc menu-entry fix is still in place"; return 1; }
+  # keyfx (if installed) owns Fn+F9/F12: btop, and no second calculator next to Plasma's KCalc shortcut
+  if [ -f ~/.config/keyfx/config.toml ]; then
+    grep -q '^f12 = "off"' ~/.config/keyfx/config.toml || { echo "keyfx and Plasma both open a calculator on Fn+F12"; return 1; }
+    grep -q '^f9 = "command:konsole -e btop"' ~/.config/keyfx/config.toml || { echo "Fn+F9 isn't set to btop in keyfx"; return 1; }
   fi
+  [ ! -e /usr/local/bin/kcalc ] && [ ! -e /usr/local/bin/kcalc-once ] || { echo "the withdrawn KCalc wrapper is still installed"; return 1; }
   need_user_on legion-fn.service
 }
 
@@ -27,8 +29,8 @@ install -Dm644 $R/legion-fn.service ~/.config/systemd/user/legion-fn.service
 systemctl --user daemon-reload
 systemctl --user enable legion-fn.service
 systemctl --user restart legion-fn.service
-sudo install -Dm755 $R/kcalc /usr/local/bin/kcalc
-sudo rm -f /usr/local/bin/kcalc-once
+sudo rm -f /usr/local/bin/kcalc /usr/local/bin/kcalc-once
 ! grep -qs 'kcalc-once' ~/.local/share/applications/org.kde.kcalc.desktop || rm -f ~/.local/share/applications/org.kde.kcalc.desktop
-kbuildsycoca6 >/dev/null 2>&1
+[ ! -f ~/.config/keyfx/config.toml ] || sed -i -E 's/^f12 = .*/f12 = "off"/; s/^f9 = .*/f9 = "command:konsole -e btop"/' ~/.config/keyfx/config.toml
+[ ! -f ~/.config/keyfx/config.toml ] || systemctl --user restart keyfx.service
 }
