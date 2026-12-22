@@ -61,6 +61,7 @@ Checkup still tests the ones it can and says what to do.
 | Hibernation (16 GiB swapfile, resume from it) | 13. Hibernation | optional (unticked) |
 | Battery stops charging early (lasts for years) | Stop charging at 60% | automatic — only when ls /sys/bus/platform/drivers/ideapad_acpi/*/conservation_mode |
 | Low-power settings at every start (lenovo-power) | A few power settings | automatic |
+| Laptop Control: the Lenovo Vantage replacement (power modes, charge limit, USB charging, Fn lock, panel widget); removes the old Vantage if it's there | Laptop Control (the Lenovo Vantage replacement) | automatic |
 | Sound follows the TV when HDMI is plugged in | If sound does not move to the TV | optional (unticked) |
 | Bigger audio buffer for every app (no hiccups in games) | If the sound crackles (optional) | optional (unticked) |
 | Firmware updates (fwupd) | Firmware updates | automatic |
@@ -73,6 +74,16 @@ Checkup still tests the ones it can and says what to do.
 | Firmware updates still work with Secure Boot | 15. Secure Boot (do this last) | automatic — only when pacman -Q sbctl && pacman -Q fwupd |
 | Updates with a click in Discover | 16. Updates with Discover | automatic |
 | Keyboard filter: no more double letters from worn switches, on any keyboard you connect | Keyboards that type letters twice | automatic |
+
+<a id="laptop-control"></a>
+## Laptop Control (the Lenovo Vantage replacement)
+
+[github.com/mrichman45/laptop-control](https://github.com/mrichman45/laptop-control), its own repo, shared with the
+Legion; Checkup builds and installs it from `~/.local/src/laptop-control`: a root service (`laptop-control.service`), an
+app (**Laptop Control** in the menu), a panel widget, and `laptopctl` in the terminal. It shows only what this laptop's
+drivers offer, such as the power mode, charge limit, USB charging and Fn lock.
+
+Checkup wants the charge limit on, so it reports it if you turn it off for a trip.
 
 ## Updates and packages
 

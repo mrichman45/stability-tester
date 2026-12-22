@@ -23,7 +23,7 @@
 #   6. a small job that used to be its own service: the RTX's HDMI audio follows
 #        displays plugged into the RTX (HDMI_AUTO; udev touches /run/legion-system/hdmi on every
 #        plug/unplug)
-#   While Legion Control holds the fans at full speed ($FAN_HOLD exists), the fans are left alone.
+#   While Laptop Control holds the fans at full speed ($FAN_HOLD exists), the fans are left alone.
 QUIET_CAP=2200000      # kHz (2.2 GHz)
 BALANCED_CAP=3800000   # kHz (3.8 GHz)
 DGPU_WAKE=yes          # no = skip the RTX wake (e.g. BIOS set to Discrete)
@@ -47,7 +47,7 @@ NO_TURBO="$SYS/devices/system/cpu/intel_pstate/no_turbo"
 PPCTL=/usr/bin/powerprofilesctl
 SYSTEMCTL=/usr/bin/systemctl
 LEGION_POWER=/usr/local/bin/legion-power
-FAN_HOLD=/run/legion-control/fan-full  # Legion Control: "Fans at full speed" is on
+FAN_HOLD=/run/laptop-control/fan-full  # Laptop Control: "Fans at full speed" is on
 DGPU=0000:01:00.0      # the RTX, for the "is it already there?" check
 LEG=""                 # the sysfs folder for the Legion module, found at startup
 

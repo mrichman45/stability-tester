@@ -269,7 +269,7 @@ enrolment (section 17), Steam/Heroic settings, and Bottles (Flatpak only). Check
 | Gaming stack: Steam, Heroic, Lutris, MangoHud, proton-cachyos, GE-Proton | 6. Gaming | automatic |
 | Bigger NVIDIA shader cache | 6. Gaming | automatic |
 | Pad Control: the DSX replacement (lightbar, adaptive triggers, Xbox mode, remaps, gyro, game profiles, panel widget) | 6. Gaming | automatic |
-| Legion Control: the Lenovo Vantage replacement (power modes, full-speed fans, charging, overdrive, key locks, touchpad, graphics mode, panel widget); removes the old Vantage and its GPU patch | Legion Control (the Lenovo Vantage replacement) | automatic |
+| Laptop Control: the Lenovo Vantage replacement (power modes, full-speed fans, charging, overdrive, key locks, touchpad, graphics mode, panel widget); removes the old Vantage and its GPU patch | Laptop Control (the Lenovo Vantage replacement) | automatic |
 | Lenovo Fn keys like on Windows (Lenovo Hotkeys): on-screen display for Fn+Q, Fn+R, Fn+Esc, Fn+F4, Fn+F8, Fn+F10, Caps Lock, Num Lock; Fn+PrtSc, Fn+N; Fn+F9 btop and one calculator for Fn+F12 (keyfx) | Lenovo Fn keys and on-screen display | automatic |
 | Keyboard filter: no more double letters from worn switches, on any keyboard you connect | Keyboards that type letters twice | automatic |
 | Games capped at 60 FPS (Shift+F1: 144, then no cap) | Frame rate cap | automatic |
@@ -294,7 +294,7 @@ the *Legion services* check reports anything missing, switched off or edited sin
 
 | File | Where it goes | What it does |
 |---|---|---|
-| `legion-system` + `legion-system.service` | `/usr/local/bin`, `/etc/systemd/system` | The one root service: wakes the RTX, sets CPU speed caps and fans per Fn+Q mode (red: the firmware's curve, full speed while the CPU or GPU is at 80 °C or more until both are back at 75 °C), holds the CPU's long-term power cap at 125 W in red on the charger (`RED_PL1`; the replacement motherboard's controller sets 80 W), keeps power-profiles-daemon in step, runs nvidia-powerd only on the charger, then calls legion-power. Also turns the RTX's HDMI audio on and off with displays plugged into the RTX (`HDMI_AUTO`, signalled by a udev rule), and leaves the fans alone while Legion Control holds them at full speed |
+| `legion-system` + `legion-system.service` | `/usr/local/bin`, `/etc/systemd/system` | The one root service: wakes the RTX, sets CPU speed caps and fans per Fn+Q mode (red: the firmware's curve, full speed while the CPU or GPU is at 80 °C or more until both are back at 75 °C), holds the CPU's long-term power cap at 125 W in red on the charger (`RED_PL1`; the replacement motherboard's controller sets 80 W), keeps power-profiles-daemon in step, runs nvidia-powerd only on the charger, then calls legion-power. Also turns the RTX's HDMI audio on and off with displays plugged into the RTX (`HDMI_AUTO`, signalled by a udev rule), and leaves the fans alone while Laptop Control holds them at full speed |
 | `legion-power` | `/usr/local/bin` | Battery vs charger tuning; stops GPU-polling user services (nvstats) on battery |
 | `legion-system-10-modprobe.conf`, `legion-modules.conf` | `/etc/systemd/system/legion-system.service.d/10-modprobe.conf`, `/etc/modules-load.d/legion.conf` | Loads the `legion_laptop` module at boot and before legion-system |
 | `legion-session` + `legion-session.service` | `~/.local/bin`, `~/.config/systemd/user` | The one per-login service: headset switching (Bluetooth, USB dock, HDMI), call mode, speaker wake, weekly update reminder, repairs its own audio configs, restarts Steam on the right GPU when the charger is plugged in or out (`STEAM_WATCH`), runs `gpu-app --auto` when a game or emulator is installed (`MENU_WATCH`), and runs the keyboard lighting, OpenRGB and keyfx, starting them again if they stop (`KEYBOARD`) |
@@ -316,19 +316,19 @@ journalctl -t legion-session -n 5
 To check Checkup's results by hand, `bash ~/.local/src/stability-tester/tools/legion-report > ~/legion-report.txt`
 collects the facts behind each step without changing anything (your username is replaced with `<you>`).
 
-<a id="legion-control"></a>
-### Legion Control (the Lenovo Vantage replacement)
+<a id="laptop-control"></a>
+### Laptop Control (the Lenovo Vantage replacement)
 
-[github.com/mrichman45/legion-control](https://github.com/mrichman45/legion-control), its own repo; Checkup builds and
-installs it from `~/.local/src/legion-control`: a root service (`legion-control.service`), an app (**Legion Control**
-in the menu), a panel widget, and `legionctl` in the terminal. It sets the power mode, full-speed fans, charge limit,
+[github.com/mrichman45/laptop-control](https://github.com/mrichman45/laptop-control), its own repo; Checkup builds and
+installs it from `~/.local/src/laptop-control`: a root service (`laptop-control.service`), an app (**Laptop Control**
+in the menu), a panel widget, and `laptopctl` in the terminal. It sets the power mode, full-speed fans, charge limit,
 rapid charging, USB charging, display overdrive, Fn lock, Windows key lock, touchpad and graphics mode. CPU caps and
 power limits stay with `legion-system`.
 
-- It never wakes the RTX to read something. `legionctl check` tests that, value by value (on battery, RTX asleep).
+- It never wakes the RTX to read something. `laptopctl check` tests that, value by value (on battery, RTX asleep).
 - Full-speed fans only work in Custom mode on this model, so the switch goes there and back again.
 - The step removes the hand-installed Lenovo Vantage (`vantaged`, `/usr/lib/vantage`) and its GPU patch. A backup is in
-  `/var/lib/legion-control/`.
+  `/var/lib/laptop-control/`.
 
 ## Camera
 
