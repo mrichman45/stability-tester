@@ -95,6 +95,7 @@ password prompt; steps already done are skipped. Optional steps start unticked;
 | Secure Boot is on | Secure Boot (do this last) | you do it; Checkup checks |
 | Update notifier near the clock (Cachy-Update) | Updates with Cachy-Update | automatic |
 | Update Computer icon on the desktop | Updates with Cachy-Update | automatic — once Cachy-Update is installed |
+| Keyboard filter: no more double letters from worn switches, on any keyboard you connect | Keyboards that type letters twice | automatic |
 
 Checkup also checks, outside the steps, that name lookups are quick ([Network](#network)).
 
@@ -349,6 +350,33 @@ seconds, then press it again. Anything you hadn't saved is lost, but your files 
 
 <!-- checkup:found:start -->
 <!-- checkup:found:end -->
+
+---
+
+<a id="key-debounce"></a>
+## Keyboards that type letters twice
+
+A hardware fault: worn or dirty switches register one press twice. The Logitech G613 does it in Windows too, and
+a test on 2026-12-22 caught B coming back 30 ms after it was let go. Cleaning the switch (keyboard off, cap off,
+compressed air, 20-30 presses) may cure it; otherwise the switch or keyboard needs replacing.
+
+Step `key-debounce` hides it on Linux for **every keyboard that gets plugged in or paired**, with nothing to set
+up. A root service takes each one over and types through a virtual keyboard, **NAME (filtered)**. A key that comes
+back within 45 ms of being let go counts as a bounce. Presses have no added delay, held keys stay held, and
+Shift, Ctrl, Alt and Meta aren't filtered. It has no network access and logs only totals per key. If it stops, the
+keyboards type unfiltered.
+
+Left alone on purpose:
+
+- a laptop's own keyboard, so the touchpad keeps ignoring your palm while typing. Add `--builtin` to `ExecStart` if
+  it ever starts doubling
+- security keys and barcode scanners, which really type the same character twice within milliseconds. Skip
+  another device with `--skip NAME`
+
+A letter still doubles: `sudo systemctl kill -s USR1 key-debounce`, then `journalctl -u key-debounce -n 20` shows what
+was dropped and which quick repeats (under 90 ms) were kept; raise the limit with `--ms 60`. Off:
+`sudo systemctl disable --now key-debounce`. Plasma's **Bounce keys** doesn't suit this: it measures from one press to
+the next, including the time the key is held, so a setting that catches the bounce also swallows real double letters.
 
 ---
 

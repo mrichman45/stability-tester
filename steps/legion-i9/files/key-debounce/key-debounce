@@ -14,8 +14,8 @@ from letting go to the next press:
   - pressing any other key sends waiting releases first, so the typing order never changes
   - Shift, Ctrl, Alt and Meta aren't delayed at all
 
-Left alone: the laptop's built-in keyboard (keyfx reads it for the typing glow and the Fn keys,
-and the touchpad ignores your palm while it is used; --builtin filters it too), virtual
+Left alone: a laptop's built-in keyboard (the touchpad ignores your palm while it is used, and on
+the Legion keyfx reads it for the typing glow and Fn keys; --builtin filters it too), virtual
 keyboards made by programs, and security keys and barcode scanners, which really do type the
 same character twice within milliseconds.
 
@@ -28,7 +28,7 @@ import fcntl, glob, os, re, select, signal, struct, sys, threading, time
 
 MS = 45                                  # a real second tap takes longer than this
 CLOSE = 0.090                            # repeats slower than MS but faster than this are counted, not dropped
-BUILTIN = ("ITE Device(8258)",)          # the Legion's own keyboard; PS/2 ones are known by their bus
+BUILTIN = ("ITE Device(8258)",)          # the Legion's own (USB inside); other laptops' are known by their bus
 NOT_TYPING = re.compile(r"yubi|security key|barcode|scanner", re.I)
 NEEDED = {28, 57} | set(range(16, 26)) | set(range(30, 39)) | set(range(44, 51))   # Enter, Space, A-Z
 FMT = "llHHi"; SIZE = struct.calcsize(FMT)
@@ -39,7 +39,7 @@ MODIFIERS = {29, 42, 54, 56, 97, 100, 125, 126}
 EVIOCGRAB, EVIOCSCLOCKID, EVIOCGKEY96 = 0x40044590, 0x400445A0, 0x80604518
 UI_DEV_CREATE, UI_DEV_DESTROY, UI_DEV_SETUP = 0x5501, 0x5502, 0x405C5503
 UI_SET_EVBIT, UI_SET_KEYBIT, UI_SET_RELBIT, UI_SET_LEDBIT = 0x40045564, 0x40045565, 0x40045566, 0x40045569
-BUS_I8042, BUS_VIRTUAL = "0011", 6
+BUILTIN_BUSES, BUS_VIRTUAL = ("0011", "0018"), 6    # PS/2 and I2C: only built-in keyboards
 
 
 def log(*a):
@@ -138,7 +138,7 @@ def wanted(d, builtin=False, skip=()):
         return False
     if any(x.lower() in name.lower() for x in skip):
         return False
-    own = read(f"{d}/device/id/bustype") == BUS_I8042 or any(x in name for x in BUILTIN)
+    own = read(f"{d}/device/id/bustype") in BUILTIN_BUSES or any(x in name for x in BUILTIN)
     return builtin or not own
 
 
