@@ -273,7 +273,7 @@ WinBoat, and Bottles (Flatpak only). Checkup still tests the ones it can and say
 | Gaming stack: Steam, Heroic, Lutris, MangoHud, proton-cachyos, GE-Proton | 6. Gaming | automatic |
 | Bigger NVIDIA shader cache | 6. Gaming | automatic |
 | Pad Control: the DSX replacement (lightbar, adaptive triggers, Xbox mode, remaps, gyro, game profiles, panel widget) | 6. Gaming | automatic |
-| Lenovo Fn keys like on Windows, with an on-screen display (Fn+Q, Fn+R, Fn+Space, Fn+Esc, Fn+PrtSc, Fn+N) | Lenovo Fn keys and on-screen display | automatic |
+| Lenovo Fn keys like on Windows, with an on-screen display (Fn+Q, Fn+R, Fn+Space, Fn+Esc, Fn+PrtSc, Fn+N, Fn+F9) | Lenovo Fn keys and on-screen display | automatic |
 | Games capped at 60 FPS (Shift+F1: 144, then no cap) | Frame rate cap | automatic |
 | The Convergence: Seamless Co-op or Solo picker | Step 7: Choose Seamless Co-op or Solo each launch | optional (unticked) — only when [ -d ~/Games/ConvergenceER ] |
 | WinBoat with working USB passthrough | 9. WinBoat: Windows apps, with your shares | optional (unticked) |
@@ -352,9 +352,11 @@ Plasma's on-screen display (the volume bubble) for them:
 | Fn+Esc | Fn Lock; the bubble shows on or off (`/sys/bus/platform/devices/VPC2004:00/fn_lock`) |
 | Fn+PrtSc | Area screenshot with Spectacle, like the Snipping Tool |
 | Fn+N | A notification with the model, machine type, serial number and BIOS version |
+| Fn+F9 | Lenovo Smart Key: opens the app launcher (on Windows, Lenovo's quick-launch panel) |
 
 Fn+R, Fn+Space, Fn+Esc, Fn+PrtSc and Fn+N arrive on the **Legion WMI hotkeys** input device (scan codes
-0x10, 0x25, 0x02, 0x2d, 0x2a; found with a key test on 2026-12-22). `/etc/udev/rules.d/70-legion-fn-keys.rules`
+0x10, 0x25, 0x02, 0x2d, 0x2a, and 0x01 for Fn+F9; found with a key test on 2026-12-22). The serial number is
+root-only by default; `/etc/tmpfiles.d/legion-serial.conf` makes that one value readable at each boot. `/etc/udev/rules.d/70-legion-fn-keys.rules`
 gives the logged-in user access to that one device, so nothing runs as root. Fn+Q sends no key; its mode
 change shows in `/sys/firmware/acpi/platform_profile`. Fn+F1 (mute), Fn+F4 (mic mute), Fn+F8 (airplane mode)
 and Fn+F10 (touchpad) are standard keys that Plasma handles itself. Logs: `journalctl --user -u legion-fn`.

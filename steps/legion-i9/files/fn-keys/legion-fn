@@ -8,9 +8,10 @@ Plasma's on-screen display (the same bubble as volume and brightness).
   Fn+Esc    Fn Lock: shows on or off
   Fn+PrtSc  area screenshot (Spectacle), like the Snipping Tool
   Fn+N      device information: model, machine type, serial number, BIOS
+  Fn+F9     Lenovo Smart Key: opens the app launcher (on Windows, Lenovo's quick-launch panel)
 
 Fn+R, Fn+Space, Fn+Esc, Fn+PrtSc and Fn+N arrive on the "Legion WMI hotkeys" input device
-(scan codes 0x10, 0x25, 0x02, 0x2d, 0x2a; tested 2026-12-22). A udev rule gives the logged-in
+(scan codes 0x10, 0x25, 0x02, 0x2d, 0x2a, and 0x01 for Fn+F9; tested 2026-12-22). A udev rule gives the logged-in
 user access to that one device. Fn+Q sends no key: its mode change shows in platform_profile.
 Runs as the user (legion-fn.service). Standard library only.
 """
@@ -23,7 +24,7 @@ DMI = f"{SYS}/class/dmi/id"
 DEVICE_NAME = "Legion WMI hotkeys"
 EV_KEY, EV_MSC, MSC_SCAN = 1, 4, 4
 FMT = "llHHi"; SIZE = struct.calcsize(FMT)
-ACTIONS = {0x10: "refresh", 0x25: "lighting", 0x02: "fnlock", 0x2D: "snip", 0x2A: "info"}
+ACTIONS = {0x10: "refresh", 0x25: "lighting", 0x02: "fnlock", 0x2D: "snip", 0x2A: "info", 0x01: "smartkey"}
 MODES = {"quiet": ("power-profile-power-saver-symbolic", "Quiet mode (blue)"),
          "low-power": ("power-profile-power-saver-symbolic", "Quiet mode (blue)"),
          "balanced": ("power-profile-balanced-symbolic", "Balanced mode (white)"),
@@ -137,12 +138,21 @@ def device_info():
             serial = ""
     lines = [f"Model: {model}"]
     if mtm: lines.append(f"Machine type: {mtm}")
-    lines.append(f"Serial number: {serial or 'not readable without root (sudo cat /sys/class/dmi/id/product_serial)'}")
+    lines.append(f"Serial number: {serial or 'not readable (run the fn-keys step in Checkup, or: sudo cat /sys/class/dmi/id/product_serial)'}")
     if bios: lines.append(f"BIOS: {bios}")
     notify("Device information", "\n".join(lines), "computer-laptop", 15000)
 
 
-HANDLERS = {"refresh": refresh_toggle, "lighting": lighting, "fnlock": fn_lock, "snip": snip, "info": device_info}
+def smart_key():
+    """Lenovo's Smart Key opens a quick-launch panel on Windows; the nearest thing is the app launcher."""
+    r = run("gdbus", "call", "--session", "--dest", "org.kde.plasmashell", "--object-path", "/PlasmaShell",
+            "--method", "org.kde.PlasmaShell.activateLauncherMenu")
+    if not r or r.returncode != 0:
+        subprocess.Popen(["krunner"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+HANDLERS = {"smartkey": smart_key, "refresh": refresh_toggle, "lighting": lighting, "fnlock": fn_lock, "snip": snip, "info": device_info}
 
 
 # ---------- the input device and the power mode ----------
