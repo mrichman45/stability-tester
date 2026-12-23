@@ -288,32 +288,32 @@ enrolment (section 17), Steam/Heroic settings, and Bottles (Flatpak only). Check
 <a id="legion-services"></a>
 ## Custom Legion services (power, audio, GPU)
 
-Since Laptop Control 0.6.0 these are part of [Laptop Control](#laptop-control), and only run on the Legion. They keep their
-names. Your own values go in `/etc/laptop-control/legion-system.conf`, `/etc/laptop-control/legion-power.conf` and
-`~/.config/laptop-control/legion-session.conf` (same names as at the top of each script); updates don't touch those files.
+Since Laptop Control 0.11.0 these are no services of their own any more: [Laptop Control](#laptop-control) does it all, with
+one root service and one service in your session, and only on the Legion. Change the settings on its **Automation** page, or in
+`/etc/laptop-control/automation.conf` and `~/.config/laptop-control/legion-session.conf`; updates don't touch those files.
 Only the drive repair script stays in this repo, in `tools/legion/`, with `__NTFS_UUID__` as a placeholder that Checkup
 fills in.
 
 | File | Where it goes | What it does |
 |---|---|---|
-| `legion-system` + `legion-system.service` | `/usr/lib/laptop-control/legion`; switch: **Power automation** | The one root service: wakes the RTX, sets CPU speed caps and fans per Fn+Q mode (red: the firmware's curve, full speed while the CPU or GPU is at 80 °C or more until both are back at 75 °C), holds the CPU's long-term power cap at 125 W in red on the charger (`RED_PL1`; the replacement motherboard's controller sets 80 W), keeps power-profiles-daemon in step, runs nvidia-powerd only on the charger, then calls legion-power. Also turns the RTX's HDMI audio on and off with displays plugged into the RTX (`HDMI_AUTO`, signalled by a udev rule), and leaves the fans alone while Laptop Control holds them at full speed |
-| `legion-power` | `/usr/lib/laptop-control/legion` | Battery vs charger tuning; stops GPU-polling user services (nvstats) on battery |
+| `power.py` (was `legion-system`) | inside `laptop-control.service`; switch: **Power automation** | Wakes the RTX, sets CPU speed caps and fans per Fn+Q mode (red: the firmware's curve, full speed while the CPU or GPU is at 80 °C or more until both are back at 75 °C), holds the CPU's long-term power cap at 125 W in red on the charger (`RED_PL1`; the replacement motherboard's controller sets 80 W), keeps power-profiles-daemon in step, runs nvidia-powerd only on the charger. Also turns the RTX's HDMI audio on and off with displays plugged into the RTX (`HDMI_AUTO`, signalled by a udev rule), and leaves the fans alone while Laptop Control holds them at full speed |
+| also `power.py` (was `legion-power`) | inside `laptop-control.service` | Battery vs charger tuning; stops GPU-polling user services (nvstats) on battery |
 | `legion.conf`, `90-laptop-control-legion.hook` | `/etc/modules-load.d`, `/usr/share/libalpm/hooks` | Loads the `legion_laptop` module at boot, and again after a driver update |
-| `legion-session` + `legion-session.service` | `/usr/lib/laptop-control/legion`; switch: **Session automation** | The one per-login service: headset switching (Bluetooth, USB dock, HDMI), call mode, speaker wake, weekly update reminder, repairs its own audio configs, restarts Steam on the right GPU when the charger is plugged in or out (`STEAM_WATCH`), runs `gpu-app --auto` when a game or emulator is installed (`MENU_WATCH`) |
-| `keyboard-light` + `laptop-control-light.service` | `/usr/lib/laptop-control/legion`; switch: **Lighting effects** | The keyboard's colors and effects, straight over USB; it replaced keyfx and OpenRGB. Looks: `~/.config/laptop-control/keyboard.toml` |
+| `legion-session` | run by `laptop-control-session`; switch: **Session automation** | Headset switching (Bluetooth, USB dock, HDMI), call mode, speaker wake, weekly update reminder, repairs its own audio configs, restarts Steam on the right GPU when the charger is plugged in or out (`STEAM_WATCH`), runs `gpu-app --auto` when a game or emulator is installed (`MENU_WATCH`) |
+| `keyboard-light` | run by `laptop-control-session`; switch: **Lighting effects** | The keyboard's colors and effects, straight over USB; it replaced keyfx and OpenRGB. Looks: `~/.config/laptop-control/keyboard.toml` |
 | `gpu-run`, `game-gpu`, `steam-gpu`, `gpu-app` | links in `~/.local/bin` | Start an app on the RTX on the charger, Intel on battery (`gpu-run --which` shows which); `game-gpu` and `steam-gpu` also turn MangoHud on, for games only |
 | `ntfs-autofix.sh` | `/usr/local/sbin` | Repairs a dirty NTFS data drive at boot so it still mounts (`--install` sets up its boot service) |
 
 Also needed: `legiond` and `legiond-onresume` from LenovoLegionLinux on (with `fan_control=false`), `legiond-cpuset.timer` off,
-`nvidia-powerd` not enabled at boot (legion-system starts it on the charger).
+`nvidia-powerd` not enabled at boot (Laptop Control starts it on the charger).
 
 Check they're running:
 
 ```bash
-systemctl status legion-system              # active (running)
-systemctl --user status legion-session      # active (running)
-journalctl -t legion-system -n 5
-journalctl -t legion-session -n 5
+systemctl status laptop-control                     # active (running)
+systemctl --user status laptop-control-session      # active (running)
+journalctl -u laptop-control -n 10
+journalctl --user -u laptop-control-session -n 10
 ```
 
 To check Checkup's results by hand, `bash ~/.local/src/stability-tester/tools/legion-report > ~/legion-report.txt`
@@ -325,8 +325,8 @@ collects the facts behind each step without changing anything (your username is 
 [github.com/mrichman45/laptop-control](https://github.com/mrichman45/laptop-control), its own repo; Checkup builds and
 installs it from `~/.local/src/laptop-control`: a root service (`laptop-control.service`), an app (**Laptop Control**
 in the menu), a panel widget, and `laptopctl` in the terminal. It sets the power mode, full-speed fans, charge limit,
-rapid charging, USB charging, display overdrive, Fn lock, Windows key lock, touchpad and graphics mode. CPU caps and
-power limits stay with `legion-system`.
+rapid charging, USB charging, display overdrive, Fn lock, Windows key lock, touchpad and graphics mode. CPU speed
+per mode is on its Automation page, power limits, fan curve and RTX clocks on its Tuning page.
 
 - It never wakes the RTX to read something. `laptopctl check` tests that, value by value (on battery, RTX asleep).
 - Full-speed fans only work in Custom mode on this model, so the switch goes there and back again.
@@ -357,7 +357,7 @@ If the page disappears after a big KDE update, run `makepkg -sif` in `~/.local/s
 <a id="fn-keys"></a>
 ### Lenovo Fn keys and on-screen display
 
-**Lenovo keys** in Laptop Control: `legion-fn`, run by the user service `laptop-control-fn`, is the Linux counterpart of Lenovo's Windows app **Lenovo Hotkeys**:
+**Lenovo keys** in Laptop Control: `legion-fn`, run by `laptop-control-session`, is the Linux counterpart of Lenovo's Windows app **Lenovo Hotkeys**:
 the Lenovo keys do what they do on Windows and show Plasma's on-screen display (the volume bubble):
 
 | Keys | What happens |
@@ -380,7 +380,7 @@ Fn+R, Fn+Esc, Fn+PrtSc and Fn+N arrive on the **Legion WMI hotkeys** input devic
 root-only by default; Laptop Control's service makes that one value readable at each boot, and its udev rule
 gives the logged-in user access to that device and to **Ideapad extra buttons** (Fn+F4 `KEY_MICMUTE`, Fn+F8
 `KEY_RFKILL`, Fn+F10 `KEY_TOUCHPAD_ON`/`_OFF`), neither of which carries ordinary typing, so nothing runs as root. Fn+Q sends no key; its mode
-change shows in `/sys/firmware/acpi/platform_profile`. Fn+F1 (mute), volume and brightness are standard keys with Plasma's own bubbles. Logs: `journalctl --user -u laptop-control-fn`.
+change shows in `/sys/firmware/acpi/platform_profile`. Fn+F1 (mute), volume and brightness are standard keys with Plasma's own bubbles. Logs: `journalctl --user -u laptop-control-session`.
 The step `fn-keys` only sets Fn+F9 and Fn+F12.
 
 <a id="key-debounce"></a>
@@ -666,7 +666,7 @@ sudo pacman -Rns alsa-tools noisetorch
 **Services**
 ```bash
 sudo systemctl enable --now cups-browsed.service
-sudo systemctl enable --now legion-system.service
+sudo systemctl enable --now laptop-control.service
 ```
 
 **Groups** (log out and back in afterwards)

@@ -1,4 +1,4 @@
-# title: Laptop Control: the Lenovo Vantage replacement (power modes, full-speed fans, charging, overdrive, key locks, touchpad, graphics mode, camera switch, RTX HDMI audio, keyboard filter, Lenovo keys, keyboard lighting, panel widget) and the Legion services (legion-system, legion-session, GPU tools); removes the old Vantage and its GPU patch
+# title: Laptop Control: the Lenovo Vantage replacement (power modes, full-speed fans, charging, overdrive, key locks, touchpad, graphics mode, camera switch, RTX HDMI audio, keyboard filter, Lenovo keys, keyboard lighting, panel widget) and the Legion's power automation, headset switching and GPU tools; removes the old Vantage and its GPU patch
 # section: Laptop Control (the Lenovo Vantage replacement)
 # default: on
 # after: Add the panel widget: right-click the panel, Add Widgets, Laptop Control. The menu entry "Laptop Control" opens the settings; laptopctl --help for the terminal.
@@ -16,8 +16,8 @@ check() {
     [ "$want" = "$have" ] || { echo "installed $have, the checkout has $want"; return 1; }
   fi
   need_on laptop-control.service || return 1
-  # legion-system, legion-session, the GPU tools, the camera switch, RTX HDMI audio, the keyboard filter and the Lenovo keys
-  [ -e /usr/lib/laptop-control/legion/legion-system ] || { echo "this Laptop Control is too old for the Legion services (needs 0.6.0)"; return 1; }
+  # the power modes, headset switching, the GPU tools, the camera switch, RTX HDMI audio, the keyboard filter and the Lenovo keys
+  [ -e /usr/lib/laptop-control/power.py ] || { echo "this Laptop Control still uses separate Legion services (needs 0.11.0)"; return 1; }
   [ -e /usr/lib/laptop-control/legion/keyboard-light ] || { echo "this Laptop Control is too old for the keyboard lighting (needs 0.7.0)"; return 1; }
   local f left=()
   for f in /usr/local/bin/{legion-system,legion-power,legion-fn,webcam} /etc/systemd/system/{legion-system,key-debounce}.service \

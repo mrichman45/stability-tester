@@ -205,7 +205,7 @@
       ],
       "services": [
         "cups-browsed.service",
-        "legion-system.service"
+        "laptop-control.service"
       ],
       "user_services": [],
       "groups": [

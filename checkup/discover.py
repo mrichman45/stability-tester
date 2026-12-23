@@ -34,7 +34,8 @@ KNOWN_SERVICES = {"nordvpnd.service", "webcam-settings.service", "tas2781-fix.se
                   "legion-system.service", "legion-session.service", "steam-power-watch.service",
                   "gpu-app-auto.service", "gpu-app-auto.path", "ntfs-autofix.service",
                   "legiond.service", "legiond-onresume.service", "laptop-control.service",
-                  "laptop-control-debounce.service", "laptop-control-fn.service"}
+                  "laptop-control-debounce.service", "laptop-control-fn.service",
+                  "laptop-control-macros.service", "laptop-control-session.service"}
 DEFAULT_GROUPS = {"wheel", "users", "audio", "video", "storage", "optical", "network", "power", "lp", "sys",
                   "input", "rfkill", "autologin", "nordvpn"}
 

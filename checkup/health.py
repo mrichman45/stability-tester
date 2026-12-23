@@ -128,17 +128,18 @@ def h_webcam_service(ctx):
 
 
 def h_legion_services(ctx):
-    _, a = unit_state("legion-system.service")
-    _, b = unit_state("legion-session.service", user=True)
-    if a == "unknown" and b == "unknown":
+    """Since Laptop Control 0.11.0 it runs the Legion's power modes and the session parts itself"""
+    _, b = unit_state("laptop-control-session.service", user=True)
+    if b == "unknown" or not os.path.exists("/usr/lib/laptop-control/power.py"):
         return None
-    down = [n for n, s in (("legion-system", a), ("legion-session", b)) if s != "active"]
+    _, a = unit_state("laptop-control.service")
+    down = [n for n, s in (("laptop-control", a), ("laptop-control-session", b)) if s != "active"]
     if not down:
-        return Result(OK, "legion-system and legion-session are running.")
-    script = (["sudo systemctl restart legion-system.service"] if "legion-system" in down else []) + \
-             (["systemctl --user restart legion-session.service"] if "legion-session" in down else [])
-    return Result(FAIL, f"Not running: {', '.join(down)} (power modes, RTX wake or headset switching may not work).",
-                  Fix("Restarted the Legion services", script))
+        return Result(OK, "Laptop Control's services are running.")
+    script = (["sudo systemctl restart laptop-control.service"] if "laptop-control" in down else []) + \
+             (["systemctl --user restart laptop-control-session.service"] if "laptop-control-session" in down else [])
+    return Result(FAIL, f"Not running: {', '.join(down)} (power modes, keyboard lights or headset switching may not work).",
+                  Fix("Restarted Laptop Control's services", script))
 
 
 def h_wifi(ctx):
